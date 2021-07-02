@@ -1,0 +1,10 @@
+/.agent-local/
+/target/
+/node_modules/
+/web/dist/
+/evidence/runs/
+/test-results/
+/playwright-report/
+__pycache__/
+*.pyc
+.DS_Store
