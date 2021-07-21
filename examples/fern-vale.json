@@ -1,0 +1,432 @@
+{
+  "schema": 1,
+  "title": "Fern & Vale family",
+  "people": [
+    {
+      "id": "iona",
+      "name": "Iona Fern",
+      "birth": "1936",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "silas",
+      "name": "Silas Fern",
+      "birth": "1934",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "hollis",
+      "name": "Hollis Vale",
+      "birth": "1908",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "laurel",
+      "name": "Laurel Vale",
+      "birth": "1937",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "darcy",
+      "name": "Darcy Wren",
+      "birth": "1943",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "vera",
+      "name": "Vera Reed",
+      "birth": "1946",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "mira",
+      "name": "Mira Fern",
+      "birth": "1967",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "rowan",
+      "name": "Rowan Fern",
+      "birth": "1970",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "emmett",
+      "name": "Emmett Vale",
+      "birth": "1966",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "opal",
+      "name": "Opal Wren",
+      "birth": "1974",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "juniper",
+      "name": "Juniper Vale",
+      "birth": "1993-05",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "elodie",
+      "name": "Elodie Wren",
+      "birth": "1996",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "ren",
+      "name": "Ren Vale",
+      "birth": "2001",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "chloe",
+      "name": "Chloe Reed",
+      "birth": "1971",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "soren",
+      "name": "Soren Reed",
+      "birth": "2002",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "ada",
+      "name": "Ada Vale",
+      "birth": "1951",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created example.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    }
+  ],
+  "links": [
+    {
+      "id": "link-1",
+      "child": "mira",
+      "parent": "iona",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-2",
+      "child": "mira",
+      "parent": "silas",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-3",
+      "child": "rowan",
+      "parent": "iona",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-4",
+      "child": "rowan",
+      "parent": "silas",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-5",
+      "child": "laurel",
+      "parent": "hollis",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-6",
+      "child": "darcy",
+      "parent": "hollis",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-7",
+      "child": "emmett",
+      "parent": "laurel",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-8",
+      "child": "emmett",
+      "parent": "ada",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-9",
+      "child": "opal",
+      "parent": "darcy",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-10",
+      "child": "juniper",
+      "parent": "mira",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-11",
+      "child": "juniper",
+      "parent": "emmett",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-12",
+      "child": "elodie",
+      "parent": "rowan",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-13",
+      "child": "elodie",
+      "parent": "opal",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-14",
+      "child": "ren",
+      "parent": "emmett",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-15",
+      "child": "chloe",
+      "parent": "vera",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "link-16",
+      "child": "soren",
+      "parent": "chloe",
+      "kind": "biological",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Independent synthetic register.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "claim-opal",
+      "child": "opal",
+      "parent": "vera",
+      "kind": "biological",
+      "status": "disputed",
+      "alternative": "opal-parent",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "An ambiguous handwritten entry.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    },
+    {
+      "id": "social-ren",
+      "child": "ren",
+      "parent": "mira",
+      "kind": "adoptive",
+      "status": "accepted",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Recorded adoptive placement.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    }
+  ],
+  "unions": [
+    {
+      "id": "union-fern",
+      "left": "iona",
+      "right": "silas",
+      "date": "1959",
+      "provenance": {
+        "source": "Synthetic field notes",
+        "note": "Author-created union.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    }
+  ],
+  "facts": [
+    {
+      "id": "fact-1",
+      "person": "juniper",
+      "label": "Register entry",
+      "value": "Synthetic birth ledger entry with maternal and paternal fields.",
+      "date": "1993-05",
+      "provenance": {
+        "source": "Synthetic register",
+        "note": "Reference line 17 in an invented ledger.",
+        "consent": "synthetic",
+        "visibility": "demo"
+      }
+    }
+  ]
+}
