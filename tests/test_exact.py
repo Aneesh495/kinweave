@@ -1,0 +1,107 @@
+import json
+from pathlib import Path
+import random
+import unittest
+
+from kinweave.native import NativeError, call
+from kinweave.reference import gene_drop_fraction, parent_lists, path_oracle
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def make_tree(rows):
+    nodes = set(rows) | {parent for parents in rows.values() for parent in parents}
+    return dict(schema=1, title="Anonymous fixture",
+                people=[dict(id=id, name=id) for id in sorted(nodes)],
+                links=[dict(id=f"l{i}-{j}", child=child, parent=parent, kind="biological")
+                       for i, (child, parents) in enumerate(rows.items()) for j, parent in enumerate(parents)])
+
+
+class ExactTest(unittest.TestCase):
+    def pair(self, tree, a, b, mode="biological"):
+        return call(dict(op="pair", tree=tree, left=a, right=b, mode=mode))
+
+    def check_reference(self, tree, a, b, mode="biological"):
+        expected_lcas, expected_paths = path_oracle(parent_lists(tree, mode == "social"), a, b)
+        pair = self.pair(tree, a, b, mode)
+        self.assertFalse(pair["truncated"])
+        self.assertEqual(set(pair["lcas"]), expected_lcas)
+        self.assertEqual({(tuple(p["left"]), tuple(p["right"])): (p["degree"], p["removed"])
+                          for p in pair["paths"]}, expected_paths)
+
+    def test_mixed_and_reordered(self):
+        tree = json.loads((ROOT / "examples/fern-vale.json").read_text())
+        self.check_reference(tree, "juniper", "elodie")
+        pair = self.pair(tree, "juniper", "elodie")
+        self.assertEqual(sorted({p["relation"] for p in pair["paths"]}), ["1st cousin", "2nd cousin"])
+        self.assertEqual(pair["couples"], [["iona", "silas"]])
+        self.assertEqual(pair["disputedAncestralLinks"], 1)
+        tree["people"].reverse()
+        tree["links"].reverse()
+        self.assertEqual(self.pair(tree, "juniper", "elodie"), pair)
+        reverse = self.pair(tree, "elodie", "juniper")
+        self.assertEqual([(p["right"], p["left"]) for p in reverse["paths"]],
+                         [(p["left"], p["right"]) for p in pair["paths"]])
+        self.assertEqual(call(dict(op="kinship", tree=tree, left="juniper", right="elodie"))["phi"], 9 / 128)
+
+    def test_random_tiny_pedigrees(self):
+        rng = random.Random(1905)
+        for _ in range(35):
+            ids = [f"p{i}" for i in range(rng.randint(3, 11))]
+            rows = {node: rng.sample(ids[:i], rng.randint(0, min(i, 2))) for i, node in enumerate(ids)}
+            tree = make_tree(rows)
+            for a, b in [rng.sample(ids, 2), (ids[-1], ids[-1])]:
+                self.check_reference(tree, a, b)
+                fraction = gene_drop_fraction(parent_lists(tree), a, b)
+                phi = call(dict(op="kinship", tree=tree, left=a, right=b))["phi"]
+                self.assertEqual(phi, fraction)
+
+    def test_half_relationship_and_social_projection(self):
+        tree = make_tree({"p": ["x", "y"], "q": ["x", "z"], "a": ["p"], "b": ["q"], "c": ["b"]})
+        self.assertEqual(self.pair(tree, "p", "q")["primary"], "half sibling")
+        self.assertEqual(self.pair(tree, "a", "c")["primary"], "half 1st cousin, 1 removed")
+        self.assertEqual(self.pair(tree, "x", "c")["primary"], "great-grandparent")
+        self.assertEqual(self.pair(tree, "p", "b")["primary"], "half aunt or uncle")
+        self.assertEqual(self.pair(tree, "b", "p")["primary"], "half nibling")
+        tree["links"].append(dict(id="social", child="a", parent="z", kind="adoptive"))
+        self.check_reference(tree, "a", "b", "social")
+        tree["links"].append(dict(id="cycle", child="x", parent="c", kind="step"))
+        with self.assertRaisesRegex(NativeError, "social parent links contain a cycle"):
+            call(dict(op="inspect", tree=tree))
+        tree["links"][-1]["status"] = "disputed"
+        call(dict(op="inspect", tree=tree))
+        result = call(dict(op="scenarios", tree=tree, left="a", right="b", mode="social"))
+        self.assertEqual(result["invalidCases"], 1)
+
+    def test_duplicate_import_and_merge_guards(self):
+        tree = make_tree({"a": ["parent"], "b": ["parent"]})
+        tree["people"][0]["name"] = tree["people"][1]["name"] = "Example Alias"
+        self.assertEqual(len(call(dict(op="duplicates", tree=tree))), 1)
+        result = call(dict(op="merge", tree=tree, keep="a", retire="b"))
+        self.assertEqual(result["retiredDuplicateRecords"], 1)
+        self.assertEqual(len(tree["people"]), 3)
+        self.assertEqual(len(result["tree"]["people"]), 2)
+        with self.assertRaisesRegex(NativeError, "self-parent"):
+            call(dict(op="merge", tree=tree, keep="a", retire="parent"))
+
+    def test_gedcom_round_trip_and_ambiguous_mapping(self):
+        text = ("0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Fiction /One/\n"
+                "1 BIRT\n2 DATE ABT 1920\n1 _KEEP example\n"
+                "0 @I2@ INDI\n1 NAME Fiction /Two/\n0 @I3@ INDI\n1 NAME Fiction /Three/\n"
+                "1 FAMC @F1@\n2 PEDI ADOPTED\n2 STAT PROVEN\n"
+                "0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 CHIL @I3@\n0 TRLR\n")
+        result = call(dict(op="importGedcom", text=text, trustProvenSingleParent=True))
+        self.assertEqual(result["disputed"], 2)
+        self.assertIn("1 _KEEP example", result["tree"]["gedcomUnmapped"])
+        self.assertEqual(call(dict(op="exportGedcom", tree=result["tree"], original=True))["text"], text)
+        document = make_tree({"b": ["a"]})
+        document["people"][0]["birth"] = "1920-05/1920-07-31"
+        output = call(dict(op="exportGedcom", tree=document))["text"]
+        restored = call(dict(op="importGedcom", text=output, trustProvenSingleParent=True))["tree"]
+        self.assertEqual(restored["people"][0]["birth"], "1920-05/1920-07-31")
+        self.assertEqual(self.pair(restored, "g-person-0", "g-person-1")["primary"], "parent")
+        self.assertEqual(call(dict(op="importGedcom", text=output))["disputed"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
