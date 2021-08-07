@@ -14,6 +14,7 @@ WEB = ROOT / "web"
 DEMO = ROOT / "examples/fern-vale.json"
 EXPLICIT_ASSETS = {
     "/": (WEB / "index.html", "text/html; charset=utf-8"),
+    "/mark.svg": (WEB / "mark.svg", "image/svg+xml"),
     "/style.css": (WEB / "style.css", "text/css; charset=utf-8"),
     "/demo.json": (DEMO, "application/json; charset=utf-8"),
 }
