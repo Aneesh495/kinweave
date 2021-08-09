@@ -162,3 +162,9 @@ input[type=checkbox] { width: auto; min-height: 0; }
     .save-indicator, .crumb, .divider { display: none; }
     .card-header, .pair-body, .pane { padding-inline: 11px; }
 }
+.path-detail { padding: 6px 0; border-bottom: 1px solid #ece6db; font-size: 12px; }
+.path-detail summary { cursor: pointer; font-weight: 690; }
+.path-row { padding: 5px 0 1px 10px; }
+.path-row strong { font-size: 11px; }
+.path-row .annotation { font-size: 10px; }
+.path-detail + .annotation { margin-top: 7px; }
