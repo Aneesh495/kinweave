@@ -33,21 +33,25 @@ export function seed(tree: Tree, demo: boolean): Workspace {
 
 export async function stored(key: string): Promise<Workspace | null> {
     const db = await open();
+    let value: unknown;
     try {
-        return await new Promise((resolve, reject) => {
+        value = await new Promise((resolve, reject) => {
             const request = db.transaction('workspace').objectStore('workspace').get(key);
-            request.onsuccess = () => {
-                if (request.result == null) resolve(null);
-                else if (usable(request.result) || (request.result.schema === 1 && Array.isArray(request.result.people))) {
-                    if (usable(request.result)) resolve(request.result);
-                    else resolve(seed(request.result as Tree, key === 'demo'));
-                } else reject(new Error('Workspace storage is damaged. Restore from a verified backup.'));
-            };
+            request.onsuccess = () => resolve(request.result);
             request.onerror = () => reject(request.error);
         });
     } finally {
         db.close();
     }
+    if (value == null) return null;
+    if (usable(value)) return value;
+    const old = value as Tree;
+    if (old.schema !== 1 || !Array.isArray(old.people)) {
+        throw new Error('Workspace storage is damaged. Restore from a verified backup.');
+    }
+    const migrated = seed(old, key === 'demo');
+    await save(key, migrated, null);
+    return migrated;
 }
 
 export async function save(key: string, workspace: Workspace | null, expected: string | null): Promise<void> {
