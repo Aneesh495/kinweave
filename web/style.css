@@ -168,3 +168,4 @@ input[type=checkbox] { width: auto; min-height: 0; }
 .path-row strong { font-size: 11px; }
 .path-row .annotation { font-size: 10px; }
 .path-detail + .annotation { margin-top: 7px; }
+.record-section { margin-top: 13px; font-family: var(--serif); font-size: 18px; }

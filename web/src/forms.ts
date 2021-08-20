@@ -53,6 +53,7 @@ export function form(
     fields: HTMLElement[], label: string, action: (signal: AbortSignal) => Promise<void>, additional?: HTMLButtonElement,
 ): HTMLFormElement {
     const form = element('form');
+    const view = () => form.isConnected && body.contains(form);
     const feedback = element('p', undefined, 'form-error');
     feedback.setAttribute('role', 'alert');
     feedback.hidden = true;
