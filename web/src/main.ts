@@ -67,6 +67,7 @@ async function activate(demo: boolean): Promise<void> {
 
 function renderWorkspace(): void {
     const doc = tree();
+    required('save-indicator', 'span').textContent = persisted ? 'Saved on this device' : (workspace.demo ? 'Sample data' : 'Local draft');
     required('workspace-title', 'h1').textContent = doc.title;
     required('top-title', 'strong').textContent = doc.title;
     required('workspace-type', 'span').textContent = workspace.demo ? 'Synthetic example' : 'Private tree';
@@ -101,7 +102,7 @@ async function updateGraph(reuseIndex = false): Promise<void> {
     const a = left.value;
     const b = right.value;
     const view = mode;
-    if (!reuseIndex) visiblePair = null;
+    visiblePair = null;
     results.setAttribute('aria-busy', 'true');
     try {
         const projected = reuseIndex ? { generations } : await request<{ generations: Record<string, number> }>('native',
