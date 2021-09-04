@@ -126,6 +126,8 @@ def choose_pairs(pedigree, rng):
     sequence = [label for label in CLASSES if label != "unknown"] + ["unknown"] * (4 if pedigree.condition == "mixedAscertainment" else 2)
     result = []
     while len(result) < PAIRS_PER_FAMILY:
+        if not any(pools.values()):
+            raise ValueError("Synthetic family exhausted its pair pool")
         for label in sequence:
             if pools[label] and len(result) < PAIRS_PER_FAMILY:
                 result.append((label, *pools[label].pop()))
@@ -133,15 +135,22 @@ def choose_pairs(pedigree, rng):
     return result
 
 
-def observed(pedigree, a, b, distances, rng):
+def ancestors_at(parents, node, level):
+    current = {node}
+    for _ in range(level):
+        current = {parent for child in current for parent in parents[child]}
+    return current
+
+
+def observed(pedigree, a, b, rng):
     present_a, present_b = pedigree.recorded[a], pedigree.recorded[b]
-    generation_matches = pedigree.generation[a] == pedigree.generation[b]
+    at = lambda node, level: ancestors_at(pedigree.parents, node, level)
     truths = {
-        "parents": (1, 1) in distances,
-        "grandparent": (2, 2) in distances or (1, 1) in distances,
-        "greatGrandparent": any(x == y and x in (2, 3) for x, y in distances),
-        "sameGeneration": generation_matches,
-        "olderAncestor": any(x >= 2 and y >= 2 for x, y in distances),
+        "parents": bool(at(a, 1) & at(b, 1)),
+        "grandparent": bool(at(a, 2) & at(b, 2)),
+        "greatGrandparent": bool(at(a, 3) & at(b, 3)),
+        "sameGeneration": pedigree.generation[a] == pedigree.generation[b],
+        "olderAncestor": bool((at(a, 3) | at(a, 4)) & (at(b, 3) | at(b, 4))),
     }
     answers = {}
     bad_source = rng.random() < (.30 if pedigree.condition == "contradictory" else .11)
@@ -186,8 +195,8 @@ def generate(directory: Path, *, profile: str, seed: int = SEED):
             cohort = split(family_id, seed)
             families.write(json.dumps(dict(id=family_id, split=cohort, condition=condition,
                                            parents=pedigree.parents, social=pedigree.social), separators=(",", ":")) + "\n")
-            for rank, (label, a, b, distances) in enumerate(pairs):
-                answers, weak, gap = observed(pedigree, a, b, distances, rng)
+            for rank, (label, a, b, _) in enumerate(pairs):
+                answers, weak, gap = observed(pedigree, a, b, rng)
                 visibility = rng.random() < .65
                 ibd = summarize(inheritance[a], inheritance[b]) if visibility else None
                 record = dict(id=f"{family_id}.{rank}", family=family_id, split=cohort, classId=label,
