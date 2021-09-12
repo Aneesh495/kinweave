@@ -20,11 +20,18 @@ pub struct Merge {
     retired_duplicate_records: usize,
 }
 
-pub fn validate(tree: &Tree) -> Result<(), Error> {
+pub fn project(tree: &Tree, mode: Mode) -> Result<Graph<'_>, Error> {
     tree.validate()?;
-    Graph::from_validated(tree, Mode::Biological)?;
-    Graph::from_validated(tree, Mode::Social)?;
-    Ok(())
+    let biological = Graph::from_validated(tree, Mode::Biological)?;
+    let social = Graph::from_validated(tree, Mode::Social)?;
+    Ok(match mode {
+        Mode::Biological => biological,
+        Mode::Social => social,
+    })
+}
+
+pub fn validate(tree: &Tree) -> Result<(), Error> {
+    project(tree, Mode::Biological).map(|_| ())
 }
 
 pub fn duplicates(tree: &Tree) -> Result<Vec<Duplicate>, Error> {

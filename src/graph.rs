@@ -1,6 +1,8 @@
 use crate::model::{endpoint, invalid, Error, Mode, Status, Tree};
 use serde::Serialize;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::rc::Rc;
 
 const MAX_DEPTH: usize = 24;
 const MAX_ENUMERATED: usize = 24_000;
@@ -14,6 +16,7 @@ pub struct Graph<'a> {
     children: Vec<Vec<usize>>,
     pub(crate) order: Vec<usize>,
     mode: Mode,
+    ancestry_cache: RefCell<BTreeMap<usize, Rc<Vec<bool>>>>,
 }
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
@@ -94,6 +97,7 @@ impl<'a> Graph<'a> {
             children,
             order,
             mode,
+            ancestry_cache: RefCell::new(BTreeMap::new()),
         })
     }
 
@@ -117,7 +121,7 @@ impl<'a> Graph<'a> {
         let right_nodes = self.ancestors(b);
         let shared: Vec<_> = left_nodes
             .iter()
-            .zip(&right_nodes)
+            .zip(right_nodes.iter())
             .map(|(x, y)| *x && *y)
             .collect();
         let lcas = self
@@ -149,12 +153,23 @@ impl<'a> Graph<'a> {
             let (right_paths, right_cut) = self.paths(b, &shared, &useful);
             truncated = left_cut || right_cut;
             let mut comparisons = 0;
-            'ancestors: for (&ancestor, choices) in &left_paths {
-                let Some(other) = right_paths.get(&ancestor) else {
-                    continue;
+            let mut eligible: Vec<_> = left_paths
+                .keys()
+                .copied()
+                .filter(|id| right_paths.contains_key(id))
+                .collect();
+            eligible.sort_by_key(|i| self.id(*i));
+            'ancestors: for ancestor in eligible {
+                let left_choices = &left_paths[&ancestor];
+                let right_choices = &right_paths[&ancestor];
+                let flipped = left > right;
+                let (outer, inner) = if flipped {
+                    (right_choices, left_choices)
+                } else {
+                    (left_choices, right_choices)
                 };
-                for x in choices {
-                    for y in other {
+                for x in outer {
+                    for y in inner {
                         comparisons += 1;
                         if comparisons > MAX_COMPARISONS || paths.len() == MAX_RESULTS {
                             truncated = true;
@@ -164,7 +179,8 @@ impl<'a> Graph<'a> {
                             .iter()
                             .all(|node| !y[..y.len() - 1].contains(node))
                         {
-                            paths.push(self.make_path(x, y, ancestor));
+                            let (left, right) = if flipped { (y, x) } else { (x, y) };
+                            paths.push(self.make_path(left, right, ancestor));
                         }
                     }
                 }
@@ -201,7 +217,10 @@ impl<'a> Graph<'a> {
         })
     }
 
-    pub(crate) fn ancestors(&self, start: usize) -> Vec<bool> {
+    pub(crate) fn ancestors(&self, start: usize) -> Rc<Vec<bool>> {
+        if let Some(cached) = self.ancestry_cache.borrow().get(&start) {
+            return Rc::clone(cached);
+        }
         let mut seen = vec![false; self.ids.len()];
         let mut stack = vec![start];
         seen[start] = true;
@@ -212,6 +231,11 @@ impl<'a> Graph<'a> {
                     stack.push(parent);
                 }
             }
+        }
+        let seen = Rc::new(seen);
+        let mut cache = self.ancestry_cache.borrow_mut();
+        if cache.len() < 48 {
+            cache.insert(start, Rc::clone(&seen));
         }
         seen
     }
