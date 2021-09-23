@@ -1,6 +1,6 @@
 import type { Tree } from './types.js';
 
-export interface Revision { description: string; at: string; tree: Tree }
+export interface Revision { description: string; at: string; tree: Tree; parent?: number | null }
 export interface Workspace { schema: 2; version: string; demo: boolean; history: Revision[]; cursor: number }
 const MAX_HISTORY = 100;
 const MAX_HISTORY_BYTES = 28 * 1024 * 1024;
@@ -23,12 +23,16 @@ function usable(value: unknown): value is Workspace {
     return candidate?.schema === 2 && typeof candidate.version === 'string' &&
         typeof candidate.demo === 'boolean' && Array.isArray(candidate.history) &&
         candidate.cursor >= 0 && candidate.cursor < candidate.history.length && Number.isInteger(candidate.cursor) &&
-        candidate.history.every(item => typeof item?.description === 'string' && item.tree?.schema === 1);
+        candidate.history.length <= MAX_HISTORY &&
+        candidate.history.every((item, index) => typeof item?.description === 'string' && item.tree?.schema === 1 &&
+            typeof item.at === 'string' && Number.isFinite(Date.parse(item.at)) &&
+            (item.parent === undefined || (item.parent === null && index === 0) ||
+                (typeof item.parent === 'number' && Number.isInteger(item.parent) && item.parent >= 0 && item.parent < index)));
 }
 
 export function seed(tree: Tree, demo: boolean): Workspace {
     return { schema: 2, version: crypto.randomUUID(), demo, cursor: 0,
-        history: [{ description: demo ? 'Opened synthetic example' : 'Created private workspace', at: new Date().toISOString(), tree }] };
+        history: [{ description: demo ? 'Opened synthetic example' : 'Created private workspace', at: new Date().toISOString(), tree, parent: null }] };
 }
 
 export async function stored(key: string): Promise<Workspace | null> {
@@ -82,8 +86,21 @@ export async function save(key: string, workspace: Workspace | null, expected: s
 }
 
 export function edit(workspace: Workspace, tree: Tree, description: string): Workspace {
-    const history = workspace.history.slice(0, workspace.cursor + 1);
+    const history = [...workspace.history];
     if (history.length >= MAX_HISTORY) throw new Error('The revision budget is full. Export your tree to start a fresh workspace.');
-    history.push({ tree, description, at: new Date().toISOString() });
+    history.push({ tree, description, at: new Date().toISOString(), parent: workspace.cursor });
     return { ...workspace, history, cursor: history.length - 1, version: crypto.randomUUID() };
+}
+
+export function parentIndex(workspace: Workspace, index = workspace.cursor): number {
+    const revision = workspace.history[index];
+    if (!revision) return -1;
+    return revision.parent === undefined ? index - 1 : revision.parent ?? -1;
+}
+
+export function nextIndex(workspace: Workspace): number {
+    for (let i = workspace.history.length - 1; i > workspace.cursor; i--) {
+        if (parentIndex(workspace, i) === workspace.cursor) return i;
+    }
+    return -1;
 }

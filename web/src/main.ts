@@ -5,7 +5,7 @@ import { Review } from './evidence.js';
 import { dismiss, field, form, personChoice, show } from './forms.js';
 import { describe, factEditor, linkEditor, personEditor, unionEditor } from './records.js';
 import { pairView } from './relationship.js';
-import { edit, save, seed, stored } from './store.js';
+import { edit, nextIndex, parentIndex, save, seed, stored } from './store.js';
 import type { Workspace } from './store.js';
 import type { Cases, Coefficient, Mode, Pair, Tree } from './types.js';
 
@@ -302,8 +302,8 @@ async function moveHistory(index: number): Promise<void> {
     }
 }
 function renderHistory(): void {
-    required('undo', 'button').disabled = workspace.cursor <= 0;
-    required('redo', 'button').disabled = workspace.cursor + 1 >= workspace.history.length;
+    required('undo', 'button').disabled = parentIndex(workspace) < 0;
+    required('redo', 'button').disabled = nextIndex(workspace) < 0;
     const display = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     required('history', 'div').replaceChildren(...workspace.history.map((revision, index) =>
         record(revision.description, `${display.format(new Date(revision.at))} · ${index === workspace.cursor ? 'Current revision' : 'Revision ' + (index + 1)}`,
@@ -392,7 +392,9 @@ function openExport(): void {
 function privacy(): void {
     const controls = element('div', undefined, 'dialog-stack');
     const change = (demo: boolean) => { dismiss(); safeguard(async () => { await activate(demo); resetReview(); alert(''); }); };
-    controls.append(button(workspace.demo ? 'Open private workspace' : 'Open synthetic example', () => change(!workspace.demo)));
+    controls.append(button(workspace.demo ? 'Open private workspace' : 'Open synthetic example', () => change(!workspace.demo)),
+        button('Audit record permissions', permissionAudit));
+    if (workspace.demo) controls.append(element('p', 'Use this sandbox for synthetic records. Use the private workspace for personal records.', 'annotation'));
     if (!workspace.demo) controls.append(button('Erase private workspace', () => {
         show('Erase private workspace', element('p', 'This deletes the private tree and all its revisions from this browser. Files already exported stay on your device.', 'annotation'),
             form([], 'Erase private workspace', async signal => {
@@ -410,6 +412,21 @@ function privacy(): void {
         element('p', 'Synthetic and private workspaces are stored separately. Review source consent before exporting.', 'annotation'), controls);
 }
 
+function permissionAudit(): void {
+    const doc = tree();
+    const counts = { unrecorded: 0, permissionRecorded: 0, synthetic: 0 };
+    let visible = 0;
+    for (const item of [...doc.people, ...doc.links ?? [], ...doc.unions ?? [], ...doc.facts ?? []]) {
+        counts[item.provenance?.consent ?? 'unrecorded']++;
+        if (item.provenance?.visibility === 'demo') visible++;
+    }
+    const stack = element('div', undefined, 'dialog-stack');
+    stack.append(record('Consent unrecorded', String(counts.unrecorded)),
+        record('Permission recorded', String(counts.permissionRecorded)), record('Synthetic', String(counts.synthetic)),
+        record('Demo visibility', String(visible)), button('Back to privacy controls', privacy));
+    show('Record permission audit', element('p', 'These counts reflect the current revision. Earlier revisions may contain different records.', 'annotation'), stack);
+}
+
 function connect(): void {
     document.querySelectorAll<HTMLButtonElement>('[data-panel]').forEach(control => control.addEventListener('click', () => navigate(control.dataset.panel as Tab)));
     projection.addEventListener('change', () => { mode = projection.value as Mode; resetReview(); void updateGraph(); });
@@ -421,8 +438,8 @@ function connect(): void {
     required('open-import', 'button').addEventListener('click', openImport);
     required('open-export', 'button').addEventListener('click', openExport);
     required('open-privacy', 'button').addEventListener('click', privacy);
-    required('undo', 'button').addEventListener('click', () => safeguard(() => moveHistory(workspace.cursor - 1)));
-    required('redo', 'button').addEventListener('click', () => safeguard(() => moveHistory(workspace.cursor + 1)));
+    required('undo', 'button').addEventListener('click', () => safeguard(() => moveHistory(parentIndex(workspace))));
+    required('redo', 'button').addEventListener('click', () => safeguard(() => moveHistory(nextIndex(workspace))));
     required('zoom-out', 'button').addEventListener('click', () => { zoom = Math.max(.55, zoom / 1.15); renderDiagram(); });
     required('zoom-in', 'button').addEventListener('click', () => { zoom = Math.min(2.8, zoom * 1.15); renderDiagram(); });
     required('zoom-fit', 'button').addEventListener('click', () => { zoom = 1; renderDiagram(); wrap.scrollTo(0, 0); });
