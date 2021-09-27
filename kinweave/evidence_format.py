@@ -1,0 +1,57 @@
+"""Shared file contract for source-bound evidence."""
+
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+from kinweave.native import ROOT
+
+
+def clock():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def fingerprint(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def write(path, value):
+    temporary = path.with_name(path.name + ".partial")
+    with temporary.open("w") as stream:
+        json.dump(value, stream, indent=2, sort_keys=True, allow_nan=False)
+        stream.write("\n")
+    temporary.replace(path)
+
+
+def git(*args, root=ROOT):
+    return subprocess.check_output(["git", "-C", str(root), *args])
+
+
+def source(root=ROOT):
+    root = Path(root)
+    paths = git("ls-files", "-z", root=root).decode().rstrip("\0").split("\0")
+    return {"commit": git("rev-parse", "HEAD", root=root).decode().strip(),
+            "tree": git("rev-parse", "HEAD^{tree}", root=root).decode().strip(),
+            "files": {name: fingerprint(root / name) for name in paths}}
+
+
+def index(directory, *, excluded=None):
+    excluded = {"MANIFEST.json"} if excluded is None else excluded
+    result = {}
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("Evidence must not contain symlinks")
+        if path.is_file():
+            key = path.relative_to(directory).as_posix()
+            if key not in excluded:
+                result[key] = {"bytes": path.stat().st_size, "sha256": fingerprint(path)}
+    return result
+
+
+def json_lines(path):
+    with path.open() as stream:
+        for line in stream:
+            yield json.loads(line)
