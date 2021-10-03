@@ -189,7 +189,14 @@ def audit_pairs(directory, profile):
             held_out[row["id"]] = row
         ordinal = int(component.rsplit("-", 1)[1])
         if ordinal in PROBE_FAMILY_INDICES and counts[component] <= 3:
-            by_child = dict(enumerate(family["parents"]))
+            reachable = {left, right}
+            frontier = [left, right]
+            while frontier:
+                for parent in family["parents"][frontier.pop()]:
+                    if parent not in reachable:
+                        reachable.add(parent)
+                        frontier.append(parent)
+            by_child = {node: family["parents"][node] for node in reachable}
             _, traced = path_oracle(by_child, left, right)
             need(biological_class(traced) == row["classId"], "Incorrect known-truth relation")
             if row["transmission"] is not None:
@@ -256,12 +263,14 @@ def audit_predictions(directory, truth):
     return len(probes)
 
 
-def verify(directory: Path):
+def verify(directory: Path, *, pre_controls=False):
     required = {"SOURCE_INPUTS.json", "ENVIRONMENT.json", "DATASETS.json", "COMMANDS.jsonl", "ACCEPTANCE.json",
                 "RESOURCE_SAMPLES.jsonl", "COVERAGE.json", "WALKTHROUGH.json", "BENCHMARK.json", "pairs.jsonl",
                 "families.jsonl", "predictions.jsonl", "METRICS.json"}
     manifest = read(directory, "MANIFEST.json")
     actual = index(directory)
+    if not pre_controls:
+        required.add("NEGATIVE_CONTROLS.json")
     need(required <= set(actual) and actual == manifest["files"], "Missing, corrupt or unindexed evidence artifact")
     need(read(directory, "SOURCE_INPUTS.json") == source(), "Executable source identity mismatch")
     acceptance = read(directory, "ACCEPTANCE.json")
@@ -286,6 +295,11 @@ def verify(directory: Path):
     need(reported["real"]["state"] == "blocked" and reported["real"]["verifiedPairs"] == 0,
          "Real evaluation panel required before reporting real accuracy")
     need(acceptance["state"] == "blocked", "Full acceptance cannot pass without the real panel")
+    if not pre_controls:
+        controls = read(directory, "NEGATIVE_CONTROLS.json")
+        need(len(controls) == 8 and len({row["control"] for row in controls}) == 8
+             and all(row["exit"] == 2 and row["expected"] in row["reason"] for row in controls),
+             "Semantic negative controls are absent or have an unexpected outcome")
     return {"source": read(directory, "SOURCE_INPUTS.json")["commit"], "profile": profile,
             "heldOutPairs": len(holdout), "replayedPosteriors": probes, "acceptance": "blocked", "syntheticBundle": "verified"}
 
@@ -294,9 +308,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--allow-blocked", action="store_true", help="Verify executed evidence while retaining the real gate as blocked")
+    parser.add_argument("--pre-controls", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     try:
-        result = verify(args.directory)
+        result = verify(args.directory, pre_controls=args.pre_controls)
     except (ValueError, TypeError, KeyError, IndexError, OSError) as error:
         print(f"Verification rejected: {error}", file=sys.stderr)
         return 2
