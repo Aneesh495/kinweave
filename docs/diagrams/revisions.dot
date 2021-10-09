@@ -1,0 +1,23 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Revision and recovery", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Active revision"];
+  n1 [label="Validate candidate"];
+  n2 [label="Read IndexedDB version"];
+  n3 [label="Write new branch"];
+  n4 [label="Concurrent edit"];
+  n5 [label="Reload screen"];
+  n6 [label="Restore ancestor revision"];
+  n7 [label="Erase private key"];
+  n0 -> n1 [label="edit"];
+  n1 -> n2 [label="accepted"];
+  n2 -> n3 [label="token matches"];
+  n2 -> n4 [label="token differs"];
+  n4 -> n5 [label="explicit recovery"];
+  n3 -> n0 [label="cursor moves"];
+  n0 -> n6 [label="undo"];
+  n6 -> n0 [label="cursor moves"];
+  n0 -> n7 [label="confirm"];
+}

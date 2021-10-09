@@ -1,0 +1,19 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Exact path inference", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Selected people"];
+  n1 [label="Visit ancestor sets"];
+  n2 [label="Intersect sets"];
+  n3 [label="Remove dominated nodes for LCA"];
+  n4 [label="Enumerate bounded paths"];
+  n5 [label="Keep disjoint branches"];
+  n6 [label="Label each trace"];
+  n0 -> n1 [label="ids"];
+  n1 -> n2 [label="both"];
+  n2 -> n3 [label="nearest set"];
+  n2 -> n4 [label="shared endpoints"];
+  n4 -> n5 [label="one common endpoint"];
+  n5 -> n6 [label="direct and collateral rules"];
+}

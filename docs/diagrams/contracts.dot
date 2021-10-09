@@ -1,0 +1,19 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Projection and ownership", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Person"];
+  n1 [label="Source fact"];
+  n2 [label="Parent claim"];
+  n3 [label="Accepted biological"];
+  n4 [label="Accepted social"];
+  n5 [label="Disputed"];
+  n6 [label="Union"];
+  n1 -> n0 [label="records"];
+  n2 -> n0 [label="references child and parent"];
+  n2 -> n3 [label="biological only"];
+  n2 -> n4 [label="typed parentage"];
+  n2 -> n5 [label="kept outside ancestry"];
+  n6 -> n0 [label="two parties"];
+}

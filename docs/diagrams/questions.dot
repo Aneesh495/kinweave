@@ -1,0 +1,22 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Question selection", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Previous answers"];
+  n1 [label="Current entropy"];
+  n2 [label="Eligible questions"];
+  n3 [label="Expected entropy after answer"];
+  n4 [label="Gain divided by burden"];
+  n5 [label="Next question"];
+  n6 [label="Skip"];
+  n0 -> n1 [label="compute"];
+  n0 -> n2 [label="exclude asked"];
+  n2 -> n3 [label="yes and no"];
+  n1 -> n4 [label="difference"];
+  n3 -> n4 [label="expectation"];
+  n4 -> n5 [label="highest"];
+  n5 -> n0 [label="record answer"];
+  n5 -> n6 [label="missing"];
+  n6 -> n0 [label="keep missing"];
+}

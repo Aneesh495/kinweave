@@ -1,0 +1,19 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Synthetic inheritance", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Known pedigree"];
+  n1 [label="Two founder tracks"];
+  n2 [label="Random initial track"];
+  n3 [label="Poisson crossover"];
+  n4 [label="Offspring mosaics"];
+  n5 [label="Compare shared intervals"];
+  n6 [label="Threshold and union"];
+  n0 -> n1 [label="parent slots"];
+  n1 -> n2 [label="Mendelian"];
+  n2 -> n3 [label="ordered positions"];
+  n3 -> n4 [label="switch"];
+  n4 -> n5 [label="pair"];
+  n5 -> n6 [label="cM totals"];
+}
