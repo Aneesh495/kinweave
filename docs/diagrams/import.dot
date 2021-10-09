@@ -1,0 +1,19 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="GEDCOM interchange", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Local source file"];
+  n1 [label="Bounded GEDCOM reader"];
+  n2 [label="Version, records, pointers"];
+  n3 [label="Editable typed assertions"];
+  n4 [label="Preserved source text"];
+  n5 [label="Mapped export"];
+  n6 [label="Original export"];
+  n0 -> n1 [label="UTF-8"];
+  n1 -> n2 [label="parse"];
+  n2 -> n3 [label="provenance and consent"];
+  n2 -> n4 [label="preserve"];
+  n3 -> n5 [label="partial subset"];
+  n4 -> n6 [label="exact imported text"];
+}

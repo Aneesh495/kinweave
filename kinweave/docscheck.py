@@ -1,0 +1,49 @@
+"""Check documentation links and rendered diagram labels."""
+
+import re
+import subprocess
+import xml.etree.ElementTree as ET
+
+from kinweave.native import ROOT
+
+LINK = re.compile(r"\[[^\]]+\]\(([^ )]+)\)")
+
+
+def main():
+    errors = []
+    diagrams = sorted((ROOT / "docs/diagrams").glob("*.dot"))
+    for path in diagrams:
+        run = subprocess.run(["dot", "-Tsvg", str(path)], check=True, capture_output=True)
+        rendered = path.with_suffix(".svg")
+        current = ET.fromstring(run.stdout)
+        if not rendered.exists():
+            errors.append(f"Missing render for {path.name}")
+            continue
+        old = ET.parse(rendered).getroot()
+        texts = lambda el: [node.text for node in el.findall(".//{http://www.w3.org/2000/svg}text")]
+        if current.tag != old.tag or not texts(current) or texts(current) != texts(old):
+            errors.append(f"Stale diagram {path.name}")
+    if len(diagrams) < 12:
+        errors.append("Fewer than twelve rendered diagrams")
+    docs = [ROOT / "README.md", ROOT / "CONTRIBUTING.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    for path in docs:
+        value = path.read_text()
+        if "\u2014" in value:
+            errors.append(f"Em dash in {path.relative_to(ROOT)}")
+        for href in LINK.findall(value):
+            if "://" in href or href.startswith("#"):
+                continue
+            href = href.split("#")[0]
+            if href and not (path.parent / href).exists():
+                errors.append(f"Broken link in {path.relative_to(ROOT)}: {href}")
+    for directory, extension in (("src", "*.rs"), ("web/src", "*.ts"), ("kinweave", "*.py")):
+        for path in (ROOT / directory).glob(extension):
+            if "\u2014" in path.read_text():
+                errors.append(f"Em dash in {path.relative_to(ROOT)}")
+    if errors:
+        raise SystemExit("\n".join(errors))
+    print(f"Checked {len(docs)} prose files and {len(diagrams)} rendered diagrams.")
+
+
+if __name__ == "__main__":
+    main()

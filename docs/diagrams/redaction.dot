@@ -1,0 +1,19 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Export and redaction", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Private tree"];
+  n1 [label="Exact traces"];
+  n2 [label="Current evidence"];
+  n3 [label="Private JSON or GEDCOM"];
+  n4 [label="Replace IDs"];
+  n5 [label="Allowlist observation fields"];
+  n6 [label="Redacted report"];
+  n0 -> n1 [label="compute"];
+  n0 -> n3 [label="explicit export"];
+  n1 -> n4 [label="local numbering"];
+  n2 -> n5 [label="drop source groups"];
+  n4 -> n6 [label="paths"];
+  n5 -> n6 [label="hypothesis weights"];
+}

@@ -1,0 +1,20 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Local request concurrency", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Browser fetch"];
+  n1 [label="Loopback listener"];
+  n2 [label="Pooled thread slots"];
+  n3 [label="Typed request"];
+  n4 [label="Native timeout"];
+  n5 [label="Render or show error"];
+  n6 [label="Stale response"];
+  n0 -> n1 [label="same origin"];
+  n1 -> n2 [label="bounded"];
+  n2 -> n3 [label="body limit"];
+  n3 -> n4 [label="native operation"];
+  n4 -> n5 [label="coherent result"];
+  n0 -> n6 [label="change selection"];
+  n6 -> n5 [label="abort before render"];
+}

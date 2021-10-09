@@ -1,0 +1,23 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Training and evaluation lineage", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Frozen family IDs"];
+  n1 [label="Training families"];
+  n2 [label="Validation families"];
+  n3 [label="Test families"];
+  n4 [label="Nine random-start fits"];
+  n5 [label="Temperature selection"];
+  n6 [label="Frozen predictions"];
+  n7 [label="Independent scoring"];
+  n0 -> n1 [label="hash"];
+  n0 -> n2 [label="hash"];
+  n0 -> n3 [label="hash"];
+  n1 -> n4 [label="weights"];
+  n4 -> n5 [label="predict"];
+  n2 -> n5 [label="choose"];
+  n5 -> n6 [label="freeze"];
+  n3 -> n6 [label="held out"];
+  n6 -> n7 [label="raw records"];
+}
