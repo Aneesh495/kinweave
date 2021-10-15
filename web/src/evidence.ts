@@ -1,7 +1,9 @@
 import { request } from './api.js';
 import { button, element, record, required } from './dom.js';
 import { fieldChoice, form, show } from './forms.js';
-import type { Answer, AnswerValue, Assessment } from './types.js';
+import { sharingDialog } from './sharing.js';
+import type { SharingSummary } from './sharing.js';
+import type { Answer, AnswerValue, Assessment, Pair } from './types.js';
 
 const QUESTION_NAMES: Record<string, string> = {
     parents: 'Shared parent', grandparent: 'Shared grandparent', greatGrandparent: 'Shared great-grandparent',
@@ -17,12 +19,28 @@ export class Review {
     private result: Assessment | null = null;
     private token: AbortController | undefined;
     private pairTitle = '';
+    private pedigreeFacts: string[] = [];
+    private summary: SharingSummary | null = null;
 
     reset(pairTitle: string): void {
         this.token?.abort();
         this.answers = [];
         this.result = null;
         this.pairTitle = pairTitle;
+        this.summary = null;
+        this.pedigreeFacts = [];
+    }
+
+    setPaths(pair: Pair): void {
+        const evidence = new Set<string>();
+        for (const path of pair.paths) {
+            const a = path.left.length - 1, b = path.right.length - 1;
+            if (a === 1 && b === 1) evidence.add('parents');
+            if (a === 2 && b === 2) evidence.add('grandparent');
+            if (a === 3 && b === 3) evidence.add('greatGrandparent');
+            if (a >= 3 && b >= 3) evidence.add('olderAncestor');
+        }
+        this.pedigreeFacts = pair.mode === 'biological' ? [...evidence] : [];
     }
 
     async refresh(): Promise<void> {
@@ -86,6 +104,26 @@ export class Review {
         } else {
             content.push(element('p', 'All available questions have been reviewed.', 'annotation'));
         }
+        const present = this.pedigreeFacts.filter(key => !this.answers.some(answer => answer.key === key));
+        if (present.length) {
+            const documented = element('details', undefined, 'path-detail');
+            documented.append(element('summary', 'Facts from accepted paths'),
+                element('p', present.map(key => QUESTION_NAMES[key]!).join(' · '), 'annotation'),
+                button('Use these path facts', () => {
+                    this.answers.push(...present.map(key => ({ key, value: 'yes' as const, group: 'accepted-tree' })));
+                    void this.refresh();
+                }));
+            content.push(documented);
+        }
+        const sharing = element('div', undefined, 'question');
+        sharing.append(button(this.summary ? 'Edit optional sharing summary' : 'Review optional sharing summary', () => {
+            sharingDialog(this.summary, summary => { this.summary = summary; this.render(); });
+        }));
+        if (this.summary) {
+            sharing.append(element('p', `${this.summary.total} cM across ${this.summary.count} reported segments. Current tab only.`, 'annotation'),
+                button('Clear sharing summary', () => { this.summary = null; this.render(); }));
+        }
+        content.push(sharing);
         if (this.answers.length) {
             content.push(element('h3', 'Previous answers', 'minor-heading'));
             for (const row of this.answers) {

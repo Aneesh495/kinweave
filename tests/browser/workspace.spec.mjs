@@ -120,3 +120,27 @@ test('private GEDCOM import, report redaction, export and erasure', async ({ pag
     await page.getByRole('button', { name: 'Import into private workspace' }).click();
     await expect(page.locator('.result-hero strong')).toHaveText('parent');
 });
+
+test('uses documented path facts and keeps a consented sharing summary ephemeral', async ({ page }) => {
+    await opened(page);
+    await page.getByRole('button', { name: 'Review evidence', exact: true }).click();
+    await page.getByText('Facts from accepted paths').click();
+    await page.getByRole('button', { name: 'Use these path facts' }).click();
+    await expect(page.getByText('Previous answers')).toBeVisible();
+    await expect(page.getByText('Insufficient evidence')).toBeVisible();
+    const before = await page.locator('progress').evaluateAll(items => items.map(item => item.value));
+    await page.getByRole('button', { name: 'Review optional sharing summary' }).click();
+    await page.getByLabel('Total shared cM', { exact: true }).fill('201');
+    await page.getByLabel('Longest reported segment in cM').fill('36');
+    await page.getByLabel('Reported segment count').fill('9');
+    await page.getByLabel('Measurement method').fill('Synthetic example');
+    await page.getByLabel('Genomic coordinate build').fill('Teaching coordinates');
+    await page.getByLabel('Reporting threshold in cM').fill('7');
+    await page.getByLabel('I have permission from both people').check();
+    await page.getByRole('button', { name: 'Review summary', exact: true }).click();
+    await expect(page.getByText('201 cM across 9 reported segments. Current tab only.')).toBeVisible();
+    expect(await page.locator('progress').evaluateAll(items => items.map(item => item.value))).toEqual(before);
+    await page.reload();
+    await page.getByRole('button', { name: 'Review evidence', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Review optional sharing summary' })).toBeVisible();
+});
