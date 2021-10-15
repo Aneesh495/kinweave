@@ -61,6 +61,7 @@ async function activate(demo: boolean): Promise<void> {
     currentFilter = '';
     recordsPage = 0;
     renderWorkspace();
+    resetReview();
     navigate('tree');
     await updateGraph();
 }
@@ -117,6 +118,8 @@ async function updateGraph(reuseIndex = false): Promise<void> {
         const pair = await request<Pair>('native', { op: 'pair', tree: doc, mode: view, left: a, right: b }, current.signal);
         if (current.signal.aborted) return;
         visiblePair = pair;
+        review.setPaths(pair);
+        if (panel === 'evidence') void review.refresh();
         renderDiagram();
         pairView(results, pair, null, name, () => navigate('evidence'), () => safeguard(alternativeDialog));
         if (view === 'biological') {
@@ -355,7 +358,6 @@ function openImport(): void {
                 saving = false;
             }
             await activate(false);
-            resetReview();
             alert(description);
         }));
 }
@@ -391,7 +393,7 @@ function openExport(): void {
 
 function privacy(): void {
     const controls = element('div', undefined, 'dialog-stack');
-    const change = (demo: boolean) => { dismiss(); safeguard(async () => { await activate(demo); resetReview(); alert(''); }); };
+    const change = (demo: boolean) => { dismiss(); safeguard(async () => { await activate(demo); alert(''); }); };
     controls.append(button(workspace.demo ? 'Open private workspace' : 'Open synthetic example', () => change(!workspace.demo)),
         button('Audit record permissions', permissionAudit));
     if (workspace.demo) controls.append(element('p', 'Use this sandbox for synthetic records. Use the private workspace for personal records.', 'annotation'));
@@ -403,7 +405,6 @@ function privacy(): void {
                 await save('private', null, persisted);
                 review.reset('');
                 await activate(true);
-                resetReview();
                 alert('Private workspace erased.');
             }));
     }, 'button danger'));
@@ -448,6 +449,5 @@ function connect(): void {
 
 safeguard(async () => {
     await activate(sessionStorage.getItem('kinweave-view') !== 'private');
-    resetReview();
     connect();
 });
