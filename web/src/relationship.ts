@@ -34,6 +34,14 @@ export function pairView(
         detail.append(element('summary', label + ` · ${paths.length}`), ...paths.map(path => pathDetail(path, name)));
         content.push(detail);
     }
+    if (pair.parallelFirstCousinBranches > 1 && pair.mode === 'biological') {
+        content.push(element('p', pair.parallelFirstCousinBranches === 2
+            ? 'Double first cousins through two documented branches.'
+            : `${pair.parallelFirstCousinBranches} documented full first-cousin branches.`, 'annotation'));
+    }
+    if (pair.affinity && pair.affinity !== pair.primary) {
+        content.push(element('p', 'Recorded affinity also applies: ' + pair.affinity + '.', 'annotation'));
+    }
     if (pair.couples.length) {
         content.push(element('p', 'Shared parent pair: ' + pair.couples.map(couple => couple.map(name).join(' & ')).join('; '), 'annotation'));
     }

@@ -17,7 +17,7 @@ export interface Path {
 }
 export interface Pair {
     left: string; right: string; mode: Mode; paths: Path[]; lcas: string[]; couples: string[][];
-    primary: string | null; commonAncestors: number; truncated: boolean; disputedAncestralLinks: number;
+    primary: string | null; affinity: string | null; parallelFirstCousinBranches: number; commonAncestors: number; truncated: boolean; disputedAncestralLinks: number;
 }
 export interface Coefficient { phi: number; leftInbreeding: number; rightInbreeding: number; modeledPeople: number; unknownParentSlots: number }
 export interface Cases {

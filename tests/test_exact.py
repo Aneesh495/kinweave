@@ -73,6 +73,29 @@ class ExactTest(unittest.TestCase):
         result = call(dict(op="scenarios", tree=tree, left="a", right="b", mode="social"))
         self.assertEqual(result["invalidCases"], 1)
 
+    def test_double_first_cousins_and_inbreeding(self):
+        tree = make_tree({
+            "p": ["a", "b"], "q": ["a", "b"], "r": ["c", "d"], "s": ["c", "d"],
+            "left": ["p", "r"], "right": ["q", "s"], "offspring": ["left", "right"],
+        })
+        self.check_reference(tree, "left", "right")
+        result = self.pair(tree, "left", "right")
+        self.assertEqual(result["parallelFirstCousinBranches"], 2)
+        self.assertEqual(result["couples"], [["a", "b"], ["c", "d"]])
+        coefficient = call(dict(op="kinship", tree=tree, left="left", right="right"))
+        self.assertEqual(coefficient["phi"], 1 / 8)
+        self.assertEqual(call(dict(op="kinship", tree=tree, left="offspring", right="left"))["leftInbreeding"], 1 / 8)
+
+    def test_direct_social_roles_and_affinity(self):
+        tree = make_tree({"child": ["parent"], "step": [], "partner": []})
+        tree["links"].append(dict(id="step-record", child="child", parent="step", kind="step"))
+        tree["unions"] = [dict(id="partner-record", left="partner", right="parent"), dict(id="step-union", left="parent", right="step")]
+        self.assertEqual(self.pair(tree, "step", "child", "social")["primary"], "step-parent")
+        self.assertEqual(self.pair(tree, "child", "step", "social")["primary"], "step-child")
+        self.assertIn("inferred step", self.pair(tree, "partner", "child", "social")["primary"])
+        self.assertEqual(self.pair(tree, "partner", "parent", "social")["affinity"], "spouse or recorded partner")
+        self.assertIsNone(self.pair(tree, "step", "child")["primary"])
+
     def test_duplicate_import_and_merge_guards(self):
         tree = make_tree({"a": ["parent"], "b": ["parent"]})
         tree["people"][0]["name"] = tree["people"][1]["name"] = "Example Alias"

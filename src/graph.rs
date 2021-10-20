@@ -1,4 +1,4 @@
-use crate::model::{endpoint, invalid, Error, Mode, Status, Tree};
+use crate::model::{endpoint, invalid, Error, Kind, Mode, Status, Tree};
 use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -14,6 +14,7 @@ pub struct Graph<'a> {
     pub(crate) ids: BTreeMap<&'a str, usize>,
     pub(crate) parents: Vec<Vec<usize>>,
     children: Vec<Vec<usize>>,
+    kinds: BTreeMap<(usize, usize), BTreeSet<Kind>>,
     pub(crate) order: Vec<usize>,
     mode: Mode,
     ancestry_cache: RefCell<BTreeMap<usize, Rc<Vec<bool>>>>,
@@ -41,6 +42,8 @@ pub struct Pair {
     pub primary: Option<String>,
     pub paths: Vec<Path>,
     pub couples: Vec<[String; 2]>,
+    pub parallel_first_cousin_branches: usize,
+    pub affinity: Option<String>,
     pub common_ancestors: usize,
     pub truncated: bool,
     pub disputed_ancestral_links: usize,
@@ -56,9 +59,13 @@ impl<'a> Graph<'a> {
         let ids = tree.index();
         let mut parents = vec![Vec::new(); ids.len()];
         let mut children = vec![Vec::new(); ids.len()];
+        let mut kinds: BTreeMap<_, BTreeSet<_>> = BTreeMap::new();
         for link in &tree.links {
             if link.status == Status::Accepted && mode.includes(link.kind) {
-                parents[ids[link.child.as_str()]].push(ids[link.parent.as_str()]);
+                let child = ids[link.child.as_str()];
+                let parent = ids[link.parent.as_str()];
+                parents[child].push(parent);
+                kinds.entry((child, parent)).or_default().insert(link.kind);
             }
         }
         for (child, edges) in parents.iter_mut().enumerate() {
@@ -95,6 +102,7 @@ impl<'a> Graph<'a> {
             ids,
             parents,
             children,
+            kinds,
             order,
             mode,
             ancestry_cache: RefCell::new(BTreeMap::new()),
@@ -199,10 +207,21 @@ impl<'a> Graph<'a> {
                 .then_with(|| canonical(a).cmp(&canonical(b)))
         });
         let couples = self.shared_couples(&paths);
+        let parallel_first_cousin_branches = paths
+            .iter()
+            .filter(|path| {
+                path.degree == Some(1)
+                    && path.removed == 0
+                    && path.shared_branch_parentage == Some("twoShared")
+            })
+            .map(|path| (&path.left[1], &path.right[1]))
+            .collect::<BTreeSet<_>>()
+            .len();
+        let affinity = self.affinity(a, b);
         let primary = paths
             .first()
             .map(|path| path.relation.clone())
-            .or_else(|| self.affinity(a, b));
+            .or_else(|| affinity.clone());
         Ok(Pair {
             left: left.into(),
             right: right.into(),
@@ -211,6 +230,8 @@ impl<'a> Graph<'a> {
             primary,
             paths,
             couples,
+            parallel_first_cousin_branches,
+            affinity,
             common_ancestors: shared.iter().filter(|s| **s).count(),
             truncated,
             disputed_ancestral_links,
@@ -312,6 +333,8 @@ impl<'a> Graph<'a> {
         };
         let relation = match (a, b) {
             (0, 0) => "self".into(),
+            (0, 1) => self.direct_name(right[0], left[0], "parent"),
+            (1, 0) => self.direct_name(left[0], right[0], "child"),
             (0, n) => generation(n, "parent"),
             (n, 0) => generation(n, "child"),
             (1, 1) if parentage == Some("twoShared") && self.mode == Mode::Biological => {
@@ -343,7 +366,24 @@ impl<'a> Graph<'a> {
         }
     }
 
+    fn direct_name(&self, child: usize, parent: usize, label: &str) -> String {
+        let evidence = &self.kinds[&(child, parent)];
+        if evidence.contains(&Kind::Biological) || evidence.len() != 1 {
+            return label.to_owned();
+        }
+        match evidence.first() {
+            Some(Kind::Adoptive) => format!("adoptive {label}"),
+            Some(Kind::Legal) => format!("legal {label}"),
+            Some(Kind::Step) => format!("step-{label}"),
+            Some(Kind::Foster) => format!("foster {label}"),
+            _ => label.to_owned(),
+        }
+    }
+
     fn affinity(&self, a: usize, b: usize) -> Option<String> {
+        if a == b {
+            return None;
+        }
         let mut spouses = BTreeSet::new();
         for union in self
             .tree
