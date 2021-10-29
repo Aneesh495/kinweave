@@ -1,7 +1,8 @@
 """Independently verify a preserved Kinweave run and replay frozen probes."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
+import hashlib
 from itertools import product
 import json
 import math
@@ -19,7 +20,7 @@ from kinweave.simulate import FULL_FAMILIES, PAIRS_PER_FAMILY, QUICK_FAMILIES, S
 VARIANTS = ("records", "weak_context", "simulated_dna")
 MODEL_SEEDS = (11, 29, 63)
 MODELS = tuple(f"{variant}-{seed}" for variant in VARIANTS for seed in MODEL_SEEDS)
-PREDICTORS = set(MODELS) | {"declared_prior", "bayesian", "bayesian_broad", "adaptive", "fixed"}
+PREDICTORS = set(MODELS) | {"declared_prior", "bayesian", "bayesian_broad", "bayesian_separate", "adaptive", "fixed"}
 PROBE_FAMILY_INDICES = frozenset((0, 2, 6, 9, 15, 21, 26, 38, 41, 52, 101, 219, 541, 1255))
 
 
@@ -46,12 +47,12 @@ def probabilities(vector):
          and approximately(sum(vector), 1, 2e-9), "Invalid posterior distribution")
 
 
-def posterior_replay(observations, population):
+def posterior_replay(observations, population, grouped=True):
     groups = {}
     for key, value in observations:
         if value == "skip":
             continue
-        group = "sourced" if key in ("parents", "grandparent", "greatGrandparent") else key
+        group = "sourced" if grouped and key in ("parents", "grandparent", "greatGrandparent") else key
         groups.setdefault(group, []).append((key, value))
     result = []
     for cls, prior in enumerate(PRIORS[population]):
@@ -162,6 +163,10 @@ def audit_pairs(directory, profile):
     for family in json_lines(directory / "families.jsonl"):
         uid = family["id"]
         need(uid not in families, "Repeated family identity")
+        bucket = hashlib.sha256(f"{SEED}:component:{uid}".encode()).digest()[:4]
+        partition = int.from_bytes(bucket, "big") % 100
+        need(family["split"] == ("train" if partition < 65 else "validation" if partition < 82 else "test"),
+             "Family assignment differed from the frozen split")
         parents = family["parents"]
         need(all(len(set(row)) == len(row) and len(row) <= 2 and all(0 <= p < i for p in row)
                  for i, row in enumerate(parents)), "Invalid pedigree population")
@@ -170,6 +175,7 @@ def audit_pairs(directory, profile):
     need(len(families) == expected, "Incomplete family workload")
     counts = Counter()
     observed = set()
+    observed_pair = defaultdict(set)
     held_out = {}
     genome_cache = {}
     for row in json_lines(directory / "pairs.jsonl"):
@@ -185,6 +191,8 @@ def audit_pairs(directory, profile):
         need(type(left) is int and type(right) is int and 0 <= left < right < len(family["parents"]), "Invalid synthetic pair")
         need(row["classId"] in CLASSES and set(row["answers"]) == set(QUESTION_SETS)
              and set(row["answers"].values()) <= {"yes", "no", "skip"}, "Illegal outcome or observation")
+        need((left, right) not in observed_pair[component], "Duplicate pair assigned to a family")
+        observed_pair[component].add((left, right))
         if row["split"] == "test":
             held_out[row["id"]] = row
         ordinal = int(component.rsplit("-", 1)[1])
@@ -244,8 +252,9 @@ def audit_predictions(directory, truth):
                 expected = learned_replay(row, models[name])
             elif name == "declared_prior":
                 expected = PRIORS["record_review"]
-            elif name in ("bayesian", "bayesian_broad"):
-                expected = posterior_replay(row["answers"].items(), "wide_screen" if name == "bayesian_broad" else "record_review")
+            elif name in ("bayesian", "bayesian_broad", "bayesian_separate"):
+                expected = posterior_replay(row["answers"].items(), "wide_screen" if name == "bayesian_broad" else "record_review",
+                                            grouped=name != "bayesian_separate")
             else:
                 steps = saved["survey"][name]["steps"]
                 need(len(steps) == len({key for key, _ in steps}) == 3, "Repeated adaptive question")

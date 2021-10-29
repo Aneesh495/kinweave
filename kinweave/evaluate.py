@@ -20,8 +20,9 @@ def entries(observations):
 
 
 @lru_cache(maxsize=3500)
-def reference(observations, population="record_review"):
-    return posterior(entries(observations), population)
+def reference(observations, population="record_review", *, grouped=True):
+    facts = entries(observations) if grouped else [{"key": key, "value": value} for key, value in observations]
+    return posterior(facts, population)
 
 
 @lru_cache(maxsize=3500)
@@ -70,11 +71,13 @@ def statistics(probabilities, truth):
     }
 
 
-def grouped_lower_95(prob, targets, family, threshold):
+def grouped_lower_95(prob, targets, family, threshold, eligible=None):
     blocks = defaultdict(lambda: [0, 0])
-    for p, truth, component in zip(prob, targets, family):
+    if eligible is None:
+        eligible = np.ones(len(targets), dtype=bool)
+    for p, truth, component, include in zip(prob, targets, family, eligible):
         block = blocks[component]
-        if max(p) >= threshold:
+        if include and max(p) >= threshold:
             block[0] += int(int(p.argmax()) == truth)
             block[1] += 1
     values = np.asarray(list(blocks.values()))
@@ -86,6 +89,25 @@ def grouped_lower_95(prob, targets, family, threshold):
     if len(totals) < 475:
         return None
     return float(np.quantile(totals[:, 0] / totals[:, 1], .05))
+
+
+def confident_degree(probabilities, truth, rows):
+    partial = np.array([1 <= sum(value != "skip" for value in row["answers"].values()) <= 3 for row in rows])
+    overall = int(partial.sum())
+    if not overall:
+        return {"eligible": 0, "retained": 0, "coverage": 0., "precision": None, "lower95": None}
+    scores, targets = probabilities[partial], truth[partial]
+    families = [row["family"] for row, eligible in zip(rows, partial) if eligible]
+    predictions = scores.argmax(axis=1)
+    picks = np.isin(predictions, [CLASSES.index("cousin1"), CLASSES.index("cousin2")])
+    retained = picks & (scores.max(axis=1) >= .95)
+    return {
+        "eligible": overall, "retained": int(retained.sum()),
+        "coverage": float(retained.mean()),
+        "precision": float((predictions[retained] == targets[retained]).mean()) if retained.any() else None,
+        "lower95": grouped_lower_95(scores, targets, families, .95, picks),
+        "degrees": {name: int((predictions[retained] == CLASSES.index(name)).sum()) for name in ("cousin1", "cousin2")},
+    }
 
 
 def evaluate(directory: Path):
@@ -108,11 +130,12 @@ def evaluate(directory: Path):
     answers = [tuple(sorted(row["answers"].items())) for row in test]
     bayesian = np.asarray([reference(item) for item in answers])
     broad = np.asarray([reference(item, "wide_screen") for item in answers])
+    separate = np.asarray([reference(item, grouped=False) for item in answers])
     prior = np.tile(PRIORS["record_review"], (len(test), 1))
     attempts = {kind: [survey(row["answers"], adaptive=kind == "adaptive") for row in test]
                 for kind in ("adaptive", "fixed")}
     surveys = {key: np.asarray([row["probabilities"] for row in items]) for key, items in attempts.items()}
-    results = learned | {"declared_prior": prior, "bayesian": bayesian, "bayesian_broad": broad} | surveys
+    results = learned | {"declared_prior": prior, "bayesian": bayesian, "bayesian_broad": broad, "bayesian_separate": separate} | surveys
     if any(not np.all(np.isfinite(mat)) for mat in results.values()):
         raise ValueError("Nonfinite held-out output")
     truth_index = np.arange(len(test))
@@ -148,7 +171,10 @@ def evaluate(directory: Path):
     score = {
         "profile": "synthetic-family-held-out-v1",
         "families": len(set(ids)), "pairs": len(test), "metrics": metrics, "strata": strata_metrics,
-        "priorMeanTotalVariation": sensitivity, "dataSha256": fingerprint,
+        "priorMeanTotalVariation": sensitivity,
+        "sharedSourceMeanTotalVariation": float(np.abs(separate - bayesian).sum(axis=1).mean() / 2),
+        "syntheticConfidentDegree": {name: confident_degree(mat, truth, test) for name, mat in results.items()},
+        "dataSha256": fingerprint,
         "surveys": {variant: {"averageBurden": float(np.mean([row["cost"] for row in items])),
                               "averageAnswered": float(np.mean([sum(value != "skip" for _, value in row["steps"]) for row in items])),
                               "averageLogLoss": metrics[variant]["logLoss"]}
