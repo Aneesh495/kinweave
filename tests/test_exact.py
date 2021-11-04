@@ -96,6 +96,24 @@ class ExactTest(unittest.TestCase):
         self.assertEqual(self.pair(tree, "partner", "parent", "social")["affinity"], "spouse or recorded partner")
         self.assertIsNone(self.pair(tree, "step", "child")["primary"])
 
+    def test_scenario_sampling_and_exclusive_groups(self):
+        tree = make_tree({"a": [], "b": [], **{f"x{i}": [] for i in range(10)}})
+        for i in range(10):
+            tree["links"].append(dict(id=f"candidate{i}", child="a", parent=f"x{i}",
+                                      kind="biological", status="disputed", alternative=f"slot-{i // 2}"))
+        kwargs = dict(op="scenarios", tree=tree, left="a", right="b")
+        result = call(kwargs)
+        self.assertEqual(result["method"], "boundedSample")
+        self.assertEqual(result["attempted"], 64)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(sum(case["occurrences"] for case in result["cases"]) + result["invalidCases"], 64)
+        for case in result["cases"]:
+            self.assertLessEqual(len(case["assumed"]), 2)
+            slots = {int(identifier.removeprefix("candidate")) // 2 for identifier in case["assumed"]}
+            self.assertEqual(len(slots), len(case["assumed"]))
+        tree["links"].reverse()
+        self.assertEqual(result, call(kwargs))
+
     def test_duplicate_import_and_merge_guards(self):
         tree = make_tree({"a": ["parent"], "b": ["parent"]})
         tree["people"][0]["name"] = tree["people"][1]["name"] = "Example Alias"
