@@ -1,8 +1,8 @@
 use crate::edit::validate;
 use crate::graph::Graph;
-use crate::model::{invalid, Error, Mode, Status, Tree};
+use crate::model::{endpoint, invalid, Error, Mode, Status, Tree};
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const MAX_SCENARIOS: usize = 64;
 const MAX_LINK_WORK: usize = 250_000;
@@ -12,6 +12,8 @@ const MAX_LINK_WORK: usize = 250_000;
 pub struct ScenarioSet {
     pub cases: Vec<Scenario>,
     pub invalid_cases: usize,
+    pub attempted: usize,
+    pub method: &'static str,
     pub truncated: bool,
 }
 
@@ -21,13 +23,35 @@ pub struct Scenario {
     pub assumed: Vec<String>,
     pub relationships: Vec<String>,
     pub path_search_truncated: bool,
+    pub occurrences: usize,
 }
 
 pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<ScenarioSet, Error> {
     validate(tree)?;
-    let mut groups: BTreeMap<(bool, &str), Vec<Option<usize>>> = BTreeMap::new();
+    let people = tree.index();
+    endpoint(&people, left)?;
+    endpoint(&people, right)?;
+    let mut possible = BTreeMap::<&str, Vec<&str>>::new();
+    for link in &tree.links {
+        if link.status != Status::Rejected && mode.includes(link.kind) {
+            possible.entry(&link.child).or_default().push(&link.parent);
+        }
+    }
+    let mut visited = BTreeSet::new();
+    let mut pending = vec![left, right];
+    while let Some(person) = pending.pop() {
+        if visited.insert(person) {
+            if let Some(parents) = possible.get(person) {
+                pending.extend(parents);
+            }
+        }
+    }
+    let mut groups: BTreeMap<(bool, &str), Vec<usize>> = BTreeMap::new();
     for (index, link) in tree.links.iter().enumerate() {
-        if link.status != Status::Disputed || !mode.includes(link.kind) {
+        if link.status != Status::Disputed
+            || !mode.includes(link.kind)
+            || !visited.contains(link.child.as_str())
+        {
             continue;
         }
         let key = if link.alternative.is_empty() {
@@ -35,37 +59,48 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
         } else {
             (true, link.alternative.as_str())
         };
-        groups
-            .entry(key)
-            .or_insert_with(|| vec![None])
-            .push(Some(index));
+        groups.entry(key).or_default().push(index);
     }
     let budget =
         (MAX_LINK_WORK / (tree.links.len() + tree.people.len()).max(1)).clamp(1, MAX_SCENARIOS);
-    let groups: Vec<_> = groups.into_values().collect();
-    let count = groups
-        .iter()
-        .fold(1_usize, |value, group| value.saturating_mul(group.len()));
-    if count > budget {
-        return Ok(ScenarioSet {
-            cases: Vec::new(),
-            invalid_cases: 0,
-            truncated: true,
-        });
+    let mut groups: Vec<_> = groups.into_values().collect();
+    for group in &mut groups {
+        group.sort_unstable_by_key(|i| tree.links[*i].id.as_str());
     }
-    let mut cases = Vec::new();
+    let count = groups.iter().fold(1_usize, |value, group| {
+        value.saturating_mul(group.len() + 1)
+    });
+    let sampled = count > budget;
+    let limit = count.min(budget);
+    let mut cases: BTreeMap<Vec<usize>, Scenario> = BTreeMap::new();
     let mut invalid_cases = 0;
-    for mut number in 0..count {
-        let mut candidate = tree.clone();
-        let mut assumed = Vec::new();
+    let mut random = 7_874_932_471_662_219_381_u64;
+    for attempt in 0..limit {
+        let mut number = attempt;
+        let mut active = Vec::new();
         for group in &groups {
-            if let Some(index) = group[number % group.len()] {
-                let link = &mut candidate.links[index];
-                link.status = Status::Accepted;
-                link.alternative.clear();
-                assumed.push(link.id.clone());
+            let options = group.len() + 1;
+            let choice = if sampled && attempt > 0 {
+                draw(&mut random, options)
+            } else {
+                number % options
+            };
+            number /= options;
+            if choice != 0 {
+                active.push(group[choice - 1]);
             }
-            number /= group.len();
+        }
+        if let Some(known) = cases.get_mut(&active) {
+            known.occurrences += 1;
+            continue;
+        }
+        let mut candidate = tree.clone();
+        let mut assumed = Vec::with_capacity(active.len());
+        for &index in &active {
+            let link = &mut candidate.links[index];
+            link.status = Status::Accepted;
+            link.alternative.clear();
+            assumed.push(link.id.clone());
         }
         if validate(&candidate).is_err() {
             invalid_cases += 1;
@@ -79,18 +114,39 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
         if relationships.is_empty() {
             relationships.push("unknown".to_owned());
         }
-        cases.push(Scenario {
-            assumed,
-            relationships,
-            path_search_truncated: pair.truncated,
-        });
+        assumed.sort();
+        cases.insert(
+            active,
+            Scenario {
+                assumed,
+                relationships,
+                path_search_truncated: pair.truncated,
+                occurrences: 1,
+            },
+        );
     }
     if cases.is_empty() {
         return Err(invalid("No valid pedigree hypotheses"));
     }
+    let mut cases: Vec<_> = cases.into_values().collect();
+    cases.sort_by(|a, b| a.assumed.cmp(&b.assumed));
     Ok(ScenarioSet {
         cases,
         invalid_cases,
-        truncated: false,
+        attempted: limit,
+        method: if sampled {
+            "boundedSample"
+        } else {
+            "enumeration"
+        },
+        truncated: sampled,
     })
+}
+
+fn draw(state: &mut u64, options: usize) -> usize {
+    *state ^= *state >> 12;
+    *state ^= *state << 25;
+    *state ^= *state >> 27;
+    let uniform = state.wrapping_mul(2_685_821_657_736_338_717);
+    ((u128::from(uniform) * options as u128) >> 64) as usize
 }
