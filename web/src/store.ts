@@ -3,7 +3,7 @@ import type { Tree } from './types.js';
 export interface Revision { description: string; at: string; tree: Tree; parent?: number | null }
 export interface Workspace { schema: 2; version: string; demo: boolean; history: Revision[]; cursor: number }
 const MAX_HISTORY = 100;
-const MAX_HISTORY_BYTES = 28 * 1024 * 1024;
+export const MAX_HISTORY_BYTES = 28 * 1024 * 1024;
 const MUTATION_ERROR = 'This tree changed in another tab. Reload before editing.';
 
 function open(): Promise<IDBDatabase> {
@@ -33,6 +33,18 @@ function usable(value: unknown): value is Workspace {
 export function seed(tree: Tree, demo: boolean): Workspace {
     return { schema: 2, version: crypto.randomUUID(), demo, cursor: 0,
         history: [{ description: demo ? 'Opened synthetic example' : 'Created private workspace', at: new Date().toISOString(), tree, parent: null }] };
+}
+
+export function backup(workspace: Workspace): object {
+    return { format: 'kinweave-workspace-v2', workspace: { ...workspace, demo: false } };
+}
+
+export function decodedBackup(value: unknown): Workspace | null {
+    if (typeof value !== 'object' || value === null || !('format' in value)) return null;
+    if (value.format !== 'kinweave-workspace-v2' || !('workspace' in value) || !usable(value.workspace)) {
+        throw new Error('Workspace backup is invalid or uses an unsupported format.');
+    }
+    return { ...value.workspace, demo: false, version: crypto.randomUUID() };
 }
 
 export async function stored(key: string): Promise<Workspace | null> {

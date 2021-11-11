@@ -20,7 +20,7 @@ Edges point from child to parent. Biological includes accepted biological record
 
 Mapped export can split a family into several entries, changes external record IDs and can omit custom facts and sources. JSON export preserves current editable tree. The preserved GEDCOM file contains the original imported UTF-8 text decoded by the browser. GEDZIP and binary inputs are outside the supported surface. [Interchange source](../src/gedcom.rs).
 
-IndexedDB schema 2 stores revisions, parent indexes and an active cursor owned by a version token. A schema-1 tree migrates on first read. An earlier schema-2 revision with no parent index uses its previous chronological entry. Edits create a branch after restore. Revision storage is capped at 100 entries or 28 MiB. Current JSON export contains the current revision. [Persistence source](../web/src/store.ts).
+IndexedDB schema 2 stores revisions, parent indexes and an active cursor owned by a version token. A schema-1 tree migrates on first read. An earlier schema-2 revision with no parent index uses its previous chronological entry. Edits create a branch after restore. Revision storage is capped at 100 entries or 28 MiB. Current tree JSON export contains the current revision. Workspace backup export contains version history. Restoration validates every revision before replacing the private workspace. [Persistence source](../web/src/store.ts).
 
 ## Runtime limits
 

@@ -5,7 +5,7 @@ import { Review } from './evidence.js';
 import { dismiss, field, form, personChoice, show } from './forms.js';
 import { describe, factEditor, linkEditor, personEditor, unionEditor } from './records.js';
 import { pairView } from './relationship.js';
-import { edit, nextIndex, parentIndex, save, seed, stored } from './store.js';
+import { backup, decodedBackup, edit, MAX_HISTORY_BYTES, nextIndex, parentIndex, save, seed, stored } from './store.js';
 import type { Workspace } from './store.js';
 import type { Cases, Coefficient, Mode, Pair, Tree } from './types.js';
 
@@ -335,29 +335,48 @@ function openImport(): void {
     proven.type = 'checkbox';
     const policy = element('label', 'For GEDCOM, accept explicit proven single-parent mappings.', 'check-label');
     policy.prepend(proven);
-    show('Import family', element('p', 'Import a Kinweave tree JSON or GEDCOM 7 file into the private workspace. Existing private revisions remain available.', 'annotation'),
-        form([label, permission, policy], 'Import into private workspace', async signal => {
+    const replaceHistory = element('input');
+    replaceHistory.type = 'checkbox';
+    const replace = element('label', 'For a workspace backup, replace existing private revision history.', 'check-label');
+    replace.prepend(replaceHistory);
+    show('Import family', element('p', 'Import a tree JSON, workspace backup or GEDCOM 7 file into the private workspace.', 'annotation'),
+        form([label, permission, policy, replace], 'Import into private workspace', async signal => {
             if (saving) throw new Error('Finish the current local write first.');
             const file = input.files?.[0];
-            if (!file || file.size > 2 * 1024 * 1024) throw new Error('Choose a supported file up to 2 MiB.');
-            const text = await file.text();
-            let doc: Tree;
-            let description: string;
-            if (/\.(ged|gedcom)$/i.test(file.name)) {
-                const result = await request<{ tree: Tree; disputed: number }>('native',
-                    { op: 'importGedcom', text, trustProvenSingleParent: proven.checked }, signal);
-                doc = result.tree;
-                description = `Imported GEDCOM. ${result.disputed} parent claims need review.`;
-            } else {
-                doc = JSON.parse(text) as Tree;
-                description = 'Restored a private family tree.';
-            }
-            await request('native', { op: 'inspect', tree: doc }, signal);
-            signal.throwIfAborted();
+            if (!file || file.size > MAX_HISTORY_BYTES) throw new Error('Choose a local backup up to 28 MiB.');
+            const gedcomInput = /\.(ged|gedcom)$/i.test(file.name);
+            if (gedcomInput && file.size > 2 * 1024 * 1024) throw new Error('GEDCOM imports have a 2 MiB limit.');
             saving = true;
+            let description: string;
             try {
                 const previous = await stored('private');
-                const next = previous ? edit(previous, doc, description) : seed(doc, false);
+                const text = await file.text();
+                let next: Workspace;
+                if (gedcomInput) {
+                    const result = await request<{ tree: Tree; disputed: number }>('native',
+                        { op: 'importGedcom', text, trustProvenSingleParent: proven.checked }, signal);
+                    if (previous?.history[previous.cursor]?.tree.gedcomOriginal === result.tree.gedcomOriginal) {
+                        throw new Error('The current private tree already contains this GEDCOM source.');
+                    }
+                    description = `Imported GEDCOM. ${result.disputed} parent claims need review.`;
+                    next = previous ? edit(previous, result.tree, description) : seed(result.tree, false);
+                } else {
+                    const parsed: unknown = JSON.parse(text);
+                    const restored = decodedBackup(parsed);
+                    if (restored) {
+                        if (previous && !replaceHistory.checked) throw new Error('Confirm replacement of existing private revisions.');
+                        for (const revision of restored.history) {
+                            await request('native', { op: 'inspect', tree: revision.tree }, signal);
+                        }
+                        next = restored;
+                        description = 'Restored private revision history.';
+                    } else {
+                        const doc = parsed as Tree;
+                        await request('native', { op: 'inspect', tree: doc }, signal);
+                        description = 'Restored a private family tree.';
+                        next = previous ? edit(previous, doc, description) : seed(doc, false);
+                    }
+                }
                 signal.throwIfAborted();
                 await save('private', next, previous?.version ?? null);
             } finally {
@@ -376,7 +395,8 @@ function openExport(): void {
         alert(original ? 'Exported the preserved original.' : `Exported GEDCOM. ${result.omitted} unsupported entries or lines excluded.`);
     });
     const body = element('div', undefined, 'dialog-stack');
-    body.append(button('Export current tree JSON', () => download('kinweave-private.json', JSON.stringify(doc, null, 2))),
+    body.append(button('Export current tree JSON', () => download('kinweave-private.json', JSON.stringify(doc))),
+        button('Export workspace backup with revisions', () => download('kinweave-workspace.json', JSON.stringify(backup(workspace)))),
         button('Export supported GEDCOM fields', () => exportGedcom(false)),
         button('Export redacted relationship report', () => {
             if (!visiblePair) { alert('Choose a pair before exporting a report.', true); return; }

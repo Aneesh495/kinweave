@@ -204,3 +204,27 @@ test('prevents stale edits from a second browser tab', async ({ context, page })
     await expect(second.getByRole('button', { name: 'Edit Saved Fiction' })).toBeVisible();
     await expect(second.getByRole('button', { name: 'Edit Stale Fiction' })).toHaveCount(0);
 });
+
+test('restores an exported revision backup into a separate browser workspace', async ({ page }) => {
+    await opened(page);
+    await page.getByRole('button', { name: 'Add person', exact: true }).click();
+    await page.getByLabel('Display name').fill('Backup Fiction');
+    await page.getByRole('button', { name: 'Save person' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    const pending = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export workspace backup with revisions' }).click();
+    const data = await readFile(await (await pending).path());
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByLabel('Family file').setInputFiles({ name: 'workspace.json', mimeType: 'application/json', buffer: data });
+    await page.getByLabel('I have permission to store').check();
+    await page.getByRole('button', { name: 'Import into private workspace' }).click();
+    await expect(page.getByText('Restored private revision history.')).toBeVisible();
+    await expect(page.getByText('Private tree', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Revision history' }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('#workspace-summary')).toContainText('16 people');
+    await page.getByRole('button', { name: 'Redo', exact: true }).click();
+    await expect(page.locator('#workspace-summary')).toContainText('17 people');
+});
