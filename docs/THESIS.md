@@ -28,3 +28,5 @@ A field evaluation would require independently sourced labels on the fixed eligi
 - [Question utility and missing answers](studies/06-questions.md)
 - [Confidence, selection and blocked real evaluation](studies/07-calibration.md)
 - [Interchange, consent and reproducible evidence](studies/08-evidence.md)
+
+[Measured results and run identity](RESULTS.md).

@@ -16,6 +16,6 @@ Open [the local workbench](http://127.0.0.1:8765). Use Rust 1.88 or newer, Node 
 
 Run `make pedigree` for a noninteractive walkthrough, `make test` for native and statistical controls, and `make browser` for the browser workflows. Research setup and full commands are in the [runbook](docs/RUNBOOK.md).
 
-[Architecture and diagrams](docs/ARCHITECTURE.md) · [Schema and GEDCOM support](docs/CONTRACTS.md) · [Research studies](docs/THESIS.md) · [Build status](docs/BUILD_STATUS.md)
+[Architecture and diagrams](docs/ARCHITECTURE.md) · [Schema and GEDCOM support](docs/CONTRACTS.md) · [Research studies](docs/THESIS.md) · [Measured results](docs/RESULTS.md) · [Build status](docs/BUILD_STATUS.md)
 
 The evidence panel uses synthetic assumptions. The weights have no validated interpretation for real cousin-degree identification. [Data and limitations](docs/DATA.md)
