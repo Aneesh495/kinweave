@@ -4,7 +4,7 @@ import unittest
 
 from kinweave.inference import (
     BY_KEY, CLASSES, PRIORS, QUALITY, RELIABILITY, assessment, posterior,
-    rank_questions, sample_posterior,
+    entropy, rank_questions, sample_posterior,
 )
 
 
@@ -40,10 +40,40 @@ class InferenceTest(unittest.TestCase):
 
     def test_duplicate_and_bad_answer(self):
         row = {"key": "olderAncestor", "value": "yes"}
-        with self.assertRaises(ValueError):
-            posterior([row, row])
+        self.assertEqual(posterior([row]), posterior([row, row.copy()]))
+        self.assertEqual(assessment([row]), assessment([row, row.copy()]))
+        self.assertEqual(assessment([row, row | {"group": "olderAncestor"}])["answered"], 1)
+        for different in ({"value": "no"}, {"group": "later source"}):
+            with self.assertRaisesRegex(ValueError, "Conflicting submissions"):
+                posterior([row, row | different])
         with self.assertRaises(ValueError):
             posterior([row | {"value": "unsure"}])
+
+    def test_question_gain_conditions_on_existing_source(self):
+        old = {"key": "parents", "value": "yes", "group": "same"}
+        key = "grandparent"
+        q = BY_KEY[key]
+        start = posterior([old])
+        expected_entropy = 0.
+        for answer in ("yes", "no"):
+            incoming = {"key": key, "value": answer, "group": "same"}
+            likelihoods = []
+            for i in range(len(CLASSES)):
+                joint = marginal = 0.
+                for q_index, weight in enumerate(QUALITY):
+                    reliability = RELIABILITY[q_index]
+                    facts = BY_KEY["parents"].positive[i], q.positive[i]
+                    p_old, p_new = [r * reliability + (1 - r) * (1 - reliability) for r in facts]
+                    marginal += weight * p_old
+                    joint += weight * p_old * (p_new if answer == "yes" else 1 - p_new)
+                likelihoods.append(joint / marginal)
+            chance = sum(p * q for p, q in zip(start, likelihoods))
+            expected_entropy += chance * entropy(posterior([old, incoming]))
+        gain, selected = rank_questions([old], "record_review", [key], proposed_groups={key: "same"})[0]
+        self.assertEqual(selected.key, key)
+        self.assertAlmostEqual(gain, (entropy(start) - expected_entropy) / q.burden)
+        independent, _ = rank_questions([old], "record_review", [key])[0]
+        self.assertNotAlmostEqual(gain, independent)
 
 
 if __name__ == "__main__":
