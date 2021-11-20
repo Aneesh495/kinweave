@@ -64,23 +64,31 @@ def _profile(name):
     return PRIORS[name]
 
 
-def _grouped(answers):
-    if not isinstance(answers, list) or len(answers) > MAX_ANSWERS:
-        raise ValueError("Use one answer per listed question")
-    groups = {}
-    seen = set()
+def canonical_answers(answers):
+    if not isinstance(answers, list) or len(answers) > MAX_ANSWERS * 4:
+        raise ValueError("Too many observation submissions")
+    seen = {}
     for row in answers:
         if not isinstance(row, dict) or set(row) - {"key", "value", "group"}:
             raise ValueError("Invalid observation")
         key, value = row.get("key"), row.get("value")
         group = row.get("group", key)
-        if not isinstance(key, str) or key not in BY_KEY or key in seen or value not in ANSWERS:
-            raise ValueError("Invalid or repeated question")
+        if not isinstance(key, str) or key not in BY_KEY or value not in ANSWERS:
+            raise ValueError("Invalid observation answer")
         if not isinstance(group, str) or not group or len(group) > 60:
             raise ValueError("Invalid source group")
-        seen.add(key)
-        if value != "skip":
-            groups.setdefault(group, []).append((key, value))
+        entry = {"key": key, "value": value, "group": group}
+        if key in seen and entry != seen[key]:
+            raise ValueError("Conflicting submissions for one question. Revise the existing answer.")
+        seen[key] = entry
+    return list(seen.values())
+
+
+def _grouped(answers):
+    groups = {}
+    for row in answers:
+        if row["value"] != "skip":
+            groups.setdefault(row["group"], []).append((row["key"], row["value"]))
     return {name: sorted(groups[name]) for name in sorted(groups)}
 
 
@@ -109,14 +117,14 @@ def _normalized(scores):
 
 
 def posterior(answers, population="record_review"):
-    return _normalized(_scores(_profile(population), _grouped(answers)))
+    return _normalized(_scores(_profile(population), _grouped(canonical_answers(answers))))
 
 
 def sample_posterior(answers, population, seed, particles):
     """Importance sampling integrates group quality and candidate class jointly."""
     if not 1 <= particles <= 100_000:
         raise ValueError("Particle count out of bounds")
-    groups = _grouped(answers)
+    groups = _grouped(canonical_answers(answers))
     rng = random.Random(seed)
     classes = rng.choices(range(len(CLASSES)), _profile(population), k=particles)
     scores = [0.0] * len(CLASSES)
@@ -129,28 +137,30 @@ def sample_posterior(answers, population, seed, particles):
     return _normalized(scores)
 
 
-def rank_questions(answers, population, available=None):
+def rank_questions(answers, population, available=None, *, proposed_groups=None):
     priors = _profile(population)
-    groups = _grouped(answers)
-    used = {row["key"] for row in answers}
-    base = _scores(priors, groups)
-    probability = _normalized(base)
-    base_entropy = entropy(probability)
+    clean = canonical_answers(answers)
+    groups = _grouped(clean)
+    used = {row["key"] for row in clean}
+    base_entropy = entropy(_normalized(_scores(priors, groups)))
     ranks = []
     for question in QUESTIONS:
         if question.key in used or (available is not None and question.key not in available):
             continue
-        yes = [sum(w * yes_probability(question, i, q) for q, w in enumerate(QUALITY))
-               for i in range(len(CLASSES))]
-        outcomes = [[p * z for p, z in zip(probability, yes)],
-                    [p * (1 - z) for p, z in zip(probability, yes)]]
-        conditional_entropy = sum(sum(o) * entropy(_normalized(o)) for o in outcomes)
+        group = proposed_groups.get(question.key, question.key) if proposed_groups else question.key
+        outcomes = []
+        for answer in ("yes", "no"):
+            augmented = groups | {group: sorted([*groups.get(group, ()), (question.key, answer)])}
+            outcomes.append(_scores(priors, augmented))
+        total = sum(sum(outcome) for outcome in outcomes)
+        conditional_entropy = sum(sum(o) * entropy(_normalized(o)) for o in outcomes) / total
         gain = max(0., base_entropy - conditional_entropy)
         ranks.append((gain / question.burden, question))
     return sorted(ranks, key=lambda row: (-row[0], row[1].key))
 
 
 def assessment(answers, population="record_review"):
+    answers = canonical_answers(answers)
     p = posterior(answers, population)
     ranked = sorted(range(len(CLASSES)), key=lambda i: (-p[i], CLASSES[i]))
     needed, mass = [], 0.
