@@ -13,3 +13,11 @@ Budget for synthetic campaign: one CPU host, no paid infrastructure, up to 300 M
 ## Supplement v2 before the full synthetic campaign
 
 The diagnostic v1 run is preserved. The full campaign adds two descriptive analyses and leaves the original comparisons and decision criteria unchanged. First, recalculate the same Bayesian outcomes as if each answer were independent, to measure sensitivity to shared source grouping. Second, report coverage and grouped confidence for predicted exact first or second cousin among synthetic pairs with one to three available answers and a 0.95 confidence threshold. The broader distant-cousin class is ineligible as an exact predicted degree. The synthetic tier cannot establish the real-data target.
+
+## Follow-up v3
+
+The v2 release recorded differences across source groups, but did not repeat a single observation in the inference input. For every held-out pair with an observed answer, repeat its first non-skipped answer in lexicographic question order with the same source. Compare a guarded replay with a deliberately mis-specified replay that multiplies the evidence as if the copy were an independent report. The guarded decision requires an unchanged distribution on every eligible pair. Summarize total variation overall and by generator condition.
+
+For three paired contrasts, report two-sided 95% family bootstrap intervals for mean log-loss deltas, with 1,000 draws at seed 845. Use the same pairs for each comparison and average learned losses across the three planned seeds within each pair. Report group counts and the overall, endogamy, sparse, contradictory, mixed ascertainment and balanced strata. The synthetic weak cue stays outside the workbench. Any observed deterioration in a simulated stratum remains relevant even if aggregate error improves.
+
+The adaptive policy now conditions prospective answers on their declared source before ranking questions. The synthetic survey knows whether the next answer would share its earlier source. In the workspace an unassigned potential answer is ranked as a separate source and then recomputed if the user assigns a source when answering. Preserve v2 and reuse the original seed, labels, test families, fixed-order policy and 0.02 practical threshold. Treat v3 as follow-up sensitivity, with no model or threshold selection based on the held-out set.
