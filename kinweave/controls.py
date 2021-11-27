@@ -16,6 +16,7 @@ CASES = (
     ("impossible_exact_label", "Impossible exact relationship label"),
     ("family_leak", "Family leakage"),
     ("modified_posterior", "Modified walkthrough posterior"),
+    ("duplicate_sensitivity", "Duplicate observation sensitivity mismatch"),
     ("corrupt_file", "Missing, corrupt or unindexed"),
     ("missing_artifact", "Missing, corrupt or unindexed"),
     ("source_mismatch", "Executable source identity mismatch"),
@@ -73,6 +74,11 @@ def change(folder, case):
         data = read(metadata)
         data["pairs"]["sha256"] = fingerprint(target)
         write(metadata, data)
+    elif case == "duplicate_sensitivity":
+        target = folder / "METRICS.json"
+        data = read(target)
+        data["duplicateObservationStress"]["all"]["maxGuardedTotalVariation"] = .25
+        write(target, data)
     else:
         target = folder / "WALKTHROUGH.json"
         data = read(target)

@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 import hashlib
+from functools import lru_cache
 from itertools import product
 import json
 import math
@@ -10,8 +11,9 @@ from pathlib import Path
 import random
 import sys
 
+from kinweave.controls import CASES
 from kinweave.evidence_format import fingerprint, index, json_lines, source
-from kinweave.inference import BY_KEY, CLASSES, PRIORS, QUALITY, QUESTION_SETS, RELIABILITY
+from kinweave.inference import BY_KEY, CLASSES, PRIORS, QUALITY, QUESTION_SETS, RELIABILITY, posterior
 from kinweave.inheritance import LENGTHS, genomes
 from kinweave.native import ROOT
 from kinweave.reference import parent_lists, path_oracle
@@ -47,7 +49,7 @@ def probabilities(vector):
          and approximately(sum(vector), 1, 2e-9), "Invalid posterior distribution")
 
 
-def posterior_replay(observations, population, grouped=True):
+def enumerated_evidence(observations, population, grouped=True):
     groups = {}
     for key, value in observations:
         if value == "skip":
@@ -67,7 +69,71 @@ def posterior_replay(observations, population, grouped=True):
                     weight *= r * (p if value == "yes" else 1 - p) + (1 - r) * (1 - p if value == "yes" else p)
             mass += weight
         result.append(mass)
+    return result
+
+
+def posterior_replay(observations, population, grouped=True):
+    result = enumerated_evidence(observations, population, grouped)
     return [x / sum(result) for x in result]
+
+
+SOURCE_QUESTIONS = ("parents", "grandparent", "greatGrandparent")
+
+
+@lru_cache(maxsize=512)
+def expected_question(steps):
+    asked = {key for key, _ in steps}
+    population = "record_review"
+    start = posterior_replay(steps, population)
+    entropy = lambda v: -math.fsum(p * math.log2(p) for p in v if p > 0)
+    priorities = []
+    for key in BY_KEY.keys() - asked:
+        # Evaluate the observations by explicitly summing the evidence likelihood
+        # over each relationship and source-quality assignment.
+        masses = [enumerated_evidence((*steps, (key, value)), population) for value in ("yes", "no")]
+        total = math.fsum(masses[0]) + math.fsum(masses[1])
+        expected = math.fsum(math.fsum(v) / total * entropy([p / math.fsum(v) for p in v]) for v in masses)
+        priorities.append(((entropy(start) - expected) / BY_KEY[key].burden, key))
+    return sorted(priorities, key=lambda item: (-item[0], item[1]))[0][1]
+
+
+@lru_cache(maxsize=512)
+def replay_duplicate(observations):
+    kept = [(key, answer) for key, answer in observations if answer != "skip"]
+    if not kept:
+        return None
+    entries = [{"key": key, "value": value, "group": "sourced" if key in SOURCE_QUESTIONS else key}
+               for key, value in observations]
+    repeated = next(row for row in entries if row["value"] != "skip")
+    base = posterior_replay(observations, "record_review")
+    assert_vector(posterior([*entries, repeated.copy()]), base, "Repeated observation changed guarded posterior")
+    single = posterior_replay(kept[:1], "record_review")
+    raw = [p * q / prior for p, q, prior in zip(base, single, PRIORS["record_review"])]
+    total = math.fsum(raw)
+    return math.fsum(abs(p - q / total) for p, q in zip(base, raw)) / 2
+
+
+def check_stress(metrics, groups, paired):
+    duplicates = metrics["duplicateObservationStress"]
+    need(set(duplicates) == set(groups), "Duplicate replay cohort mismatched")
+    for condition, values in groups.items():
+        row = duplicates[condition]
+        need(row["pairs"] == len(values) and row["maxGuardedTotalVariation"] == 0
+             and approximately(row["meanIndependentReplayTotalVariation"], math.fsum(values) / len(values)),
+             "Duplicate observation sensitivity mismatch")
+    comparisons = metrics["pairedFamilyComparison"]
+    need(set(comparisons) == set(paired), "Paired comparison list mismatch")
+    for name, cohorts in paired.items():
+        need(set(comparisons[name]) == set(cohorts), "Paired comparison cohort mismatch")
+        for condition, group in cohorts.items():
+            row = comparisons[name][condition]
+            n = sum(len(values) for values in group.values())
+            avg = math.fsum(math.fsum(values) for values in group.values()) / n
+            need(row["pairs"] == n and row["families"] == len(group)
+                 and approximately(row["deltaLogLoss"], avg)
+                 and math.isfinite(row["lower95"]) and math.isfinite(row["upper95"])
+                 and row["lower95"] <= row["upper95"],
+                 "Paired family result mismatch")
 
 
 def learned_replay(row, model):
@@ -233,6 +299,9 @@ def audit_predictions(directory, truth):
     seen = set()
     probes = set(sorted(truth)[::max(1, len(truth) // 48)])
     loss, errors, brier = Counter(), Counter(), Counter()
+    groups = defaultdict(list)
+    paired = {key: defaultdict(lambda: defaultdict(list))
+              for key in ("weakMinusRecords", "sharingMinusRecords", "adaptiveMinusFixed")}
     for saved in json_lines(directory / "predictions.jsonl"):
         identity = saved["id"]
         need(identity in truth and identity not in seen, "Unexpected or repeated prediction identity")
@@ -241,9 +310,16 @@ def audit_predictions(directory, truth):
         need(saved["family"] == row["family"] and saved["truth"] == row["classId"], "Prediction truth lineage mismatch")
         need(set(saved["probabilities"]) == PREDICTORS, "Missing prediction family")
         correct = CLASSES.index(row["classId"])
+        observation = tuple(sorted(row["answers"].items()))
+        duplicate = replay_duplicate(observation)
+        if duplicate is not None:
+            for condition in ("all", row["condition"]):
+                groups[condition].append(duplicate)
+        pair_losses = {}
         for name, vector in saved["probabilities"].items():
             probabilities(vector)
-            loss[name] -= math.log(max(vector[correct], 1e-14))
+            pair_losses[name] = -math.log(max(vector[correct], 1e-14))
+            loss[name] += pair_losses[name]
             errors[name] += int(max(range(len(vector)), key=vector.__getitem__) != correct)
             brier[name] += sum((p - int(i == correct)) ** 2 for i, p in enumerate(vector))
             if identity not in probes:
@@ -260,8 +336,21 @@ def audit_predictions(directory, truth):
                 need(len(steps) == len({key for key, _ in steps}) == 3, "Repeated adaptive question")
                 need(all(value == row["answers"][key] for key, value in steps), "Question answer lineage mismatch")
                 need(approximately(sum(BY_KEY[key].burden for key, _ in steps), saved["survey"][name]["cost"]), "Question cost mismatch")
+                for i, (key, _) in enumerate(steps):
+                    wanted = expected_question(tuple(sorted(tuple(item) for item in steps[:i]))) if name == "adaptive" else SOURCE_QUESTIONS[i]
+                    need(key == wanted, "Survey question choice mismatch")
                 expected = posterior_replay(steps, "record_review")
             assert_vector(vector, expected, "Modified held-out posterior")
+        means = {variant: math.fsum(pair_losses[f"{variant}-{seed}"] for seed in MODEL_SEEDS) / len(MODEL_SEEDS)
+                 for variant in VARIANTS}
+        for comparison, delta in (
+            ("weakMinusRecords", means["weak_context"] - means["records"]),
+            ("sharingMinusRecords", means["simulated_dna"] - means["records"]),
+            ("adaptiveMinusFixed", pair_losses["adaptive"] - pair_losses["fixed"]),
+        ):
+            for condition in ("all", row["condition"]):
+                paired[comparison][condition][row["family"]].append(delta)
+    check_stress(metrics, groups, paired)
     n = len(truth)
     need(seen == set(truth) and metrics["pairs"] == n and metrics["families"] == len({row["family"] for row in truth.values()}),
          "Held-out accounting mismatch")
@@ -306,7 +395,7 @@ def verify(directory: Path, *, pre_controls=False):
     need(acceptance["state"] == "blocked", "Full acceptance cannot pass without the real panel")
     if not pre_controls:
         controls = read(directory, "NEGATIVE_CONTROLS.json")
-        need(len(controls) == 8 and len({row["control"] for row in controls}) == 8
+        need(len(controls) == len(CASES) and {row["control"] for row in controls} == {key for key, _ in CASES}
              and all(row["exit"] == 2 and row["expected"] in row["reason"] for row in controls),
              "Semantic negative controls are absent or have an unexpected outcome")
     return {"source": read(directory, "SOURCE_INPUTS.json")["commit"], "profile": profile,
