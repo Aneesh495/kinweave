@@ -21,8 +21,9 @@ export interface Pair {
 }
 export interface Coefficient { phi: number; leftInbreeding: number; rightInbreeding: number; modeledPeople: number; unknownParentSlots: number }
 export interface Cases {
-    cases: Array<{ assumed: string[]; relationships: string[]; pathSearchTruncated: boolean; occurrences: number }>;
+    cases: Array<{ assumed: string[]; relationships: string[]; pathSearchTruncated: boolean; occurrences: number; kinshipPhi: number | null }>;
     invalidCases: number; attempted: number; method: 'enumeration' | 'boundedSample'; truncated: boolean;
+    kinshipRange: { minimumPhi: number; maximumPhi: number; evaluatedDistinctCases: number; exactForDeclaredAlternatives: boolean } | null;
 }
 export type AnswerValue = 'yes' | 'no' | 'skip';
 export interface Answer { key: string; value: AnswerValue; group?: string }

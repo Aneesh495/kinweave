@@ -106,6 +106,7 @@ class ExactTest(unittest.TestCase):
         self.assertEqual(result["method"], "boundedSample")
         self.assertEqual(result["attempted"], 64)
         self.assertTrue(result["truncated"])
+        self.assertFalse(result["kinshipRange"]["exactForDeclaredAlternatives"])
         self.assertEqual(sum(case["occurrences"] for case in result["cases"]) + result["invalidCases"], 64)
         for case in result["cases"]:
             self.assertLessEqual(len(case["assumed"]), 2)
@@ -113,6 +114,26 @@ class ExactTest(unittest.TestCase):
             self.assertEqual(len(slots), len(case["assumed"]))
         tree["links"].reverse()
         self.assertEqual(result, call(kwargs))
+
+    def test_alternative_kinship_range_against_gene_drop(self):
+        tree = make_tree({"left": ["shared"], "right": [], "unrelated": []})
+        alternatives = []
+        for parent in ("shared", "unrelated"):
+            link = dict(id=parent + "-claim", child="right", parent=parent, kind="biological",
+                        status="disputed", alternative="one-slot")
+            alternatives.append(link)
+        tree["links"].extend(alternatives)
+        request = dict(op="scenarios", tree=tree, left="left", right="right")
+        report = call(request)
+        self.assertEqual(report["kinshipRange"], dict(minimumPhi=0.0, maximumPhi=.125,
+                             evaluatedDistinctCases=3, exactForDeclaredAlternatives=True))
+        for case in report["cases"]:
+            parents = parent_lists(tree)
+            for link in alternatives:
+                if link["id"] in case["assumed"]:
+                    parents["right"].add(link["parent"])
+            self.assertEqual(case["kinshipPhi"], gene_drop_fraction(parents, "left", "right"))
+        self.assertIsNone(call(request | {"mode": "social"})["kinshipRange"])
 
     def test_duplicate_import_and_merge_guards(self):
         tree = make_tree({"a": ["parent"], "b": ["parent"]})
