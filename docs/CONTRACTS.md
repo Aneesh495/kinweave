@@ -25,3 +25,5 @@ IndexedDB schema 2 stores revisions, parent indexes and an active cursor owned b
 ## Runtime limits
 
 Native limits include 4 MiB per JSON request, 2 MiB per GEDCOM, 20,000 records, 24 ancestry edges per side, 24,000 path expansions per side, 72,000 comparisons, 128 traces and 1,000 relevant people for kinship. Estimates use binary64. Questions use normalized probability masses. Centimorgans are 100 times simulated Morgan length. Simulated segment totals use union coverage over a 7 cM threshold. [Projection](../src/graph.rs), [coefficient](../src/coefficient.rs), [simulation](../kinweave/inheritance.py).
+
+Biological alternative scenarios report a minimum and maximum pedigree kinship across distinct valid assignments. The range is exact for the declared alternatives only when all valid assignments were enumerated and all their coefficients were computed. A bounded search reports an observed range. Both use the same unrelated-founder treatment of unfilled parent slots. The range has no probability or confidence interpretation. Social scenarios omit inheritance coefficients. [Alternative graph search](../src/scenarios.rs), [coefficient](../src/coefficient.rs).

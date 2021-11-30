@@ -246,6 +246,15 @@ async function alternativeDialog(): Promise<void> {
     if (doc !== tree()) return;
     const content = element('div', undefined, 'dialog-stack');
     if (cases.truncated) content.append(element('p', `Showing a bounded sample of ${cases.attempted} attempts. Other valid combinations may exist.`, 'annotation'));
+    const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 4 });
+    const range = cases.kinshipRange;
+    if (range) {
+        const magnitude = range.minimumPhi === range.maximumPhi ? percent.format(range.minimumPhi)
+            : percent.format(range.minimumPhi) + ' to ' + percent.format(range.maximumPhi);
+        const name = range.exactForDeclaredAlternatives ? 'Kinship range across declared alternatives' : 'Observed kinship range';
+        const detail = `${magnitude} across ${range.evaluatedDistinctCases} evaluated scenarios. Unknown parent slots are unrelated founders.`;
+        content.append(record(name, detail));
+    }
     {
         if (cases.invalidCases) content.append(element('p', `${cases.invalidCases} attempts violated pedigree rules.`, 'annotation'));
         for (const scenario of cases.cases) {
@@ -253,7 +262,8 @@ async function alternativeDialog(): Promise<void> {
                 const edge = doc.links?.find(link => link.id === id);
                 return edge ? [name(edge.parent) + ' → ' + name(edge.child)] : [];
             });
-            const summary = scenario.relationships.join(' · ') + (scenario.pathSearchTruncated ? ' · partial search' : '') +
+            const coefficient = scenario.kinshipPhi === null ? '' : ` · φ ${percent.format(scenario.kinshipPhi)}`;
+            const summary = scenario.relationships.join(' · ') + coefficient + (scenario.pathSearchTruncated ? ' · partial search' : '') +
                 (cases.method === 'boundedSample' && scenario.occurrences > 1 ? ` · ${scenario.occurrences} sampled occurrences` : '');
             content.append(record(labels.join(', ') || 'Accepted records only', summary));
         }

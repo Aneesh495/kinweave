@@ -1,5 +1,5 @@
-use crate::edit::validate;
-use crate::graph::Graph;
+use crate::coefficient::projected_kinship;
+use crate::edit::project;
 use crate::model::{endpoint, invalid, Error, Mode, Status, Tree};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +15,16 @@ pub struct ScenarioSet {
     pub attempted: usize,
     pub method: &'static str,
     pub truncated: bool,
+    pub kinship_range: Option<KinshipRange>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KinshipRange {
+    pub minimum_phi: f64,
+    pub maximum_phi: f64,
+    pub evaluated_distinct_cases: usize,
+    pub exact_for_declared_alternatives: bool,
 }
 
 #[derive(Serialize)]
@@ -24,13 +34,13 @@ pub struct Scenario {
     pub relationships: Vec<String>,
     pub path_search_truncated: bool,
     pub occurrences: usize,
+    pub kinship_phi: Option<f64>,
 }
 
 pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<ScenarioSet, Error> {
-    validate(tree)?;
-    let people = tree.index();
-    endpoint(&people, left)?;
-    endpoint(&people, right)?;
+    let base = project(tree, mode)?;
+    endpoint(&base.ids, left)?;
+    endpoint(&base.ids, right)?;
     let mut possible = BTreeMap::<&str, Vec<&str>>::new();
     for link in &tree.links {
         if link.status != Status::Rejected && mode.includes(link.kind) {
@@ -102,11 +112,21 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
             link.alternative.clear();
             assumed.push(link.id.clone());
         }
-        if validate(&candidate).is_err() {
-            invalid_cases += 1;
-            continue;
-        }
-        let pair = Graph::from_validated(&candidate, mode)?.pair(left, right)?;
+        let graph = match project(&candidate, mode) {
+            Ok(graph) => graph,
+            Err(_) => {
+                invalid_cases += 1;
+                continue;
+            }
+        };
+        let kinship_phi = if mode == Mode::Biological {
+            projected_kinship(&graph, left, right)
+                .ok()
+                .map(|value| value.phi)
+        } else {
+            None
+        };
+        let pair = graph.pair(left, right)?;
         let mut relationships: Vec<_> = pair.paths.into_iter().map(|path| path.relation).collect();
         relationships.extend(pair.primary);
         relationships.sort();
@@ -122,6 +142,7 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
                 relationships,
                 path_search_truncated: pair.truncated,
                 occurrences: 1,
+                kinship_phi,
             },
         );
     }
@@ -130,6 +151,18 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
     }
     let mut cases: Vec<_> = cases.into_values().collect();
     cases.sort_by(|a, b| a.assumed.cmp(&b.assumed));
+    let mut values = cases.iter().filter_map(|case| case.kinship_phi);
+    let kinship_range = values.next().map(|first| {
+        let (min, max, n) = values.fold((first, first, 1), |(min, max, n), value| {
+            (min.min(value), max.max(value), n + 1)
+        });
+        KinshipRange {
+            minimum_phi: min,
+            maximum_phi: max,
+            evaluated_distinct_cases: n,
+            exact_for_declared_alternatives: !sampled && n == cases.len(),
+        }
+    });
     Ok(ScenarioSet {
         cases,
         invalid_cases,
@@ -140,6 +173,7 @@ pub fn scenarios(tree: &Tree, left: &str, right: &str, mode: Mode) -> Result<Sce
             "enumeration"
         },
         truncated: sampled,
+        kinship_range,
     })
 }
 
