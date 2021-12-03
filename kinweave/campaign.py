@@ -24,8 +24,8 @@ COVERAGE = (
     ("G06", "passed", "families.jsonl", "Segregation test and independent inherited span replay."),
     ("G07", "passed", "METRICS.json", "Exact latent likelihood and sampled posterior verified on small cases."),
     ("G08", "passed", "models/", "Nine original fits with three random starts and whole-family splits."),
-    ("G09", "blocked", "DATASETS.json", "No verified and permissioned real panel or licensed aggregate evaluation."),
-    ("G10", "unverified", "METRICS.json", "Synthetic context, DNA and subgroup ablations run. Field duplicates and real sensitivity are open."),
+    ("G09", "blocked", "AGGREGATE_CONTEXT.json", "A licensed published close-relative disagreement analysis ran. No independently adjudicated pair-level calibration panel is available."),
+    ("G10", "passed", "METRICS.json", "Synthetic weak-context, sharing, duplicate-input and subgroup sensitivity verified. Real-pair calibration is tracked by G09."),
     ("G11", "passed", "predictions.jsonl", "Same held-out answers and burden for adaptive and fixed ordering."),
     ("G12", "passed", "browser/", "Integrated browser journey with narrow view, export, erase and restoration."),
     ("G13", "passed", "logs/browser.log", "Local IndexedDB persistence, erasure and anonymous fixture."),
@@ -122,6 +122,8 @@ def campaign(profile, run_id, base):
             "simulationSeed": simulation["seed"],
             "real": {"state": "blocked", "verifiedPairs": 0, "scope": "No verified permissioned pairs or licensed panel"},
         })
+        aggregate = command(directory, "aggregate", [sys.executable, "-m", "kinweave.aggregate"])
+        write(directory / "AGGREGATE_CONTEXT.json", json.loads(aggregate.read_text()))
         command(directory, "train", [sys.executable, "-m", "kinweave.learn", str(directory)])
         command(directory, "evaluate", [sys.executable, "-m", "kinweave.evaluate", str(directory)])
         command(directory, "docs", ["make", "docs"])

@@ -361,9 +361,31 @@ def audit_predictions(directory, truth):
     return len(probes)
 
 
+def audit_aggregate_context(directory):
+    path = ROOT / "examples/aggregate/kosrae-table-2.json"
+    panel = json.loads(path.read_text())
+    context = read(directory, "AGGREGATE_CONTEXT.json")
+    need(context["scope"] == "descriptive-published-aggregate"
+         and context["source"] == panel["source"] and context["sourceSha256"] == fingerprint(path)
+         and context["predictiveCalibrationPairs"] == 0, "Aggregate source or scope mismatch")
+    n = k = 0
+    for reported, published in zip(context["relations"], panel["rows"], strict=True):
+        relation, confirmed, conflicts, newly = (published[key] for key in
+                                                 ("relation", "confirmed", "conflicting", "newlyDiscovered"))
+        need(reported["relation"] == relation and reported["confirmed"] == confirmed
+             and reported["conflicting"] == conflicts and reported["newlyDiscovered"] == newly
+             and reported["reported"] == confirmed + conflicts
+             and approximately(reported["disagreement"] * (confirmed + conflicts), conflicts),
+             "Published relation count mismatch")
+        n += confirmed + conflicts
+        k += conflicts
+    need(context["reportedRowEntries"] == n and context["conflictingRowEntries"] == k
+         and approximately(context["disagreement"] * n, k), "Published aggregate total mismatch")
+
+
 def verify(directory: Path, *, pre_controls=False):
     required = {"SOURCE_INPUTS.json", "ENVIRONMENT.json", "DATASETS.json", "COMMANDS.jsonl", "ACCEPTANCE.json",
-                "RESOURCE_SAMPLES.jsonl", "COVERAGE.json", "WALKTHROUGH.json", "BENCHMARK.json", "pairs.jsonl",
+                "RESOURCE_SAMPLES.jsonl", "COVERAGE.json", "AGGREGATE_CONTEXT.json", "WALKTHROUGH.json", "BENCHMARK.json", "pairs.jsonl",
                 "families.jsonl", "predictions.jsonl", "METRICS.json"}
     manifest = read(directory, "MANIFEST.json")
     actual = index(directory)
@@ -378,11 +400,12 @@ def verify(directory: Path, *, pre_controls=False):
     for key in ("pairs", "families"):
         need(reported[key]["sha256"] == fingerprint(directory / (key + ".jsonl")), "Dataset file mismatch")
     commands = list(json_lines(directory / "COMMANDS.jsonl"))
-    required_commands = {"correctness", "browser", "walkthrough", "stress", "simulate", "train", "evaluate", "docs", "package"}
+    required_commands = {"correctness", "browser", "walkthrough", "stress", "simulate", "aggregate", "train", "evaluate", "docs", "package"}
     need(required_commands <= {command["stage"] for command in commands} and all(command["exit"] == 0 for command in commands),
          "Required campaign work failed or is absent")
     need(sum(p.name in ("pedigree.png", "evidence.png", "narrow.png") for p in directory.rglob("*.png")) >= 3
          and len(list(directory.rglob("trace.zip"))) >= 3, "Missing browser walkthrough evidence")
+    audit_aggregate_context(directory)
     audit_walkthrough(directory)
     holdout = audit_pairs(directory, profile)
     probes = audit_predictions(directory, holdout)

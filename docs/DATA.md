@@ -7,6 +7,7 @@
 | Workspace import | Supplied by the local user, consent recorded by user | Private editor only | Export by the user |
 | Published shared-cM summaries | Contributor reports with method and ascertainment limitations | Background reference | No table or person data included |
 | IGSR cohort | Anonymized with public sharing terms. Its pedigree FAQ documents potential record and sample discrepancies | Candidate for independent close-relative research | No metadata or genetic records imported |
+| Published close-relative disagreement | Three aggregate rows from a CC Attribution paper | Descriptive external evidence on reported parentage and sibling labels | Attributed category counts only |
 | Real validation panel | No independently verified and permissioned panel has been established | Full acceptance gate | None |
 
 Component labels are minted by seed and generation index. Truth comes from generated parent edges. The document observations are incomplete and share an error source. A time gap is included only when both synthetic people have observed dates. Geographic coincidence enters the weak-context control as one boolean. The live questionnaire has no surname, appearance, ethnicity or place predictor.
