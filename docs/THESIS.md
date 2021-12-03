@@ -30,3 +30,5 @@ A field evaluation would require independently sourced labels on the fixed eligi
 - [Interchange, consent and reproducible evidence](studies/08-evidence.md)
 
 [Measured results and run identity](RESULTS.md).
+
+- [Published close-relative record disagreement](studies/09-published-record-disagreement.md)

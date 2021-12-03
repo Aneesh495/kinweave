@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "source": {
+    "title": "Genome-Wide Association Studies in an Isolated Founder Population from the Pacific Island of Kosrae",
+    "authors": "Lowe et al. (2009)",
+    "table": "Table 2",
+    "articleDoi": "10.1371/journal.pgen.1000365",
+    "tableDoi": "10.1371/journal.pgen.1000365.t002",
+    "license": "Creative Commons Attribution License, as stated by the publisher",
+    "scope": "Two individuals genotyped; aggregate category counts only"
+  },
+  "rows": [
+    {"relation": "parent-child", "confirmed": 2553, "conflicting": 2, "newlyDiscovered": 141},
+    {"relation": "full sibling", "confirmed": 4147, "conflicting": 72, "newlyDiscovered": 110},
+    {"relation": "half sibling", "confirmed": 351, "conflicting": 72, "newlyDiscovered": 271}
+  ]
+}
