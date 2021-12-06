@@ -363,12 +363,12 @@ function openImport(): void {
                 const text = await file.text();
                 let next: Workspace;
                 if (gedcomInput) {
-                    const result = await request<{ tree: Tree; disputed: number }>('native',
+                    const result = await request<{ tree: Tree; disputed: number; unmappedLines: number }>('native',
                         { op: 'importGedcom', text, trustProvenSingleParent: proven.checked }, signal);
                     if (previous?.history[previous.cursor]?.tree.gedcomOriginal === result.tree.gedcomOriginal) {
                         throw new Error('The current private tree already contains this GEDCOM source.');
                     }
-                    description = `Imported GEDCOM. ${result.disputed} parent claims need review.`;
+                    description = `Imported GEDCOM. ${result.disputed} parent claims need review. ${result.unmappedLines} source lines are preserved only in the original.`;
                     next = previous ? edit(previous, result.tree, description) : seed(result.tree, false);
                 } else {
                     const parsed: unknown = JSON.parse(text);
