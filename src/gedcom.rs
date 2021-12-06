@@ -13,6 +13,7 @@ const MONTHS: [&str; 12] = [
 
 #[derive(Debug)]
 struct Line<'a> {
+    number: usize,
     level: usize,
     tag: &'a str,
     value: &'a str,
@@ -21,6 +22,32 @@ struct Line<'a> {
 }
 
 type Record<'a> = &'a [Line<'a>];
+
+struct Mapping {
+    retained: Vec<bool>,
+}
+
+impl Mapping {
+    fn new(count: usize) -> Self {
+        Self {
+            retained: vec![false; count],
+        }
+    }
+
+    fn mark(&mut self, line: &Line<'_>) {
+        self.retained[line.number] = true;
+    }
+
+    fn date(&mut self, block: Record<'_>) -> String {
+        direct(block, "DATE", 2)
+            .and_then(|line| {
+                let date = decode_date(line.value)?;
+                self.mark(line);
+                Some(date)
+            })
+            .unwrap_or_default()
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -47,21 +74,26 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
         .first()
         .filter(|record| record[0].tag == "HEAD")
         .ok_or_else(|| invalid("GEDCOM needs a HEAD record"))?;
-    let version = blocks(header, "GEDC").find_map(|(_, body)| field(body, "VERS", 2));
-    if !version.is_some_and(|value| {
-        value == "7.0"
-            || value
-                .strip_prefix("7.0.")
-                .is_some_and(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
-    }) {
+    let (gedc, version) = blocks(header, "GEDC")
+        .find_map(|(line, body)| direct(body, "VERS", 2).map(|version| (line, version)))
+        .ok_or_else(|| invalid("Only FamilySearch GEDCOM 7.0.x is supported"))?;
+    let version_value = version.value;
+    if version_value != "7.0"
+        && !version_value
+            .strip_prefix("7.0.")
+            .is_some_and(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
+    {
         return Err(invalid("Only FamilySearch GEDCOM 7.0.x is supported"));
     }
-    if records
+    let trailer = records
         .last()
-        .is_none_or(|record| record[0].tag != "TRLR" || record.len() != 1)
-    {
-        return Err(invalid("GEDCOM needs a final TRLR record"));
+        .filter(|record| record[0].tag == "TRLR" && record.len() == 1)
+        .ok_or_else(|| invalid("GEDCOM needs a final TRLR record"))?;
+    let mut mapping = Mapping::new(lines.len());
+    for line in [&header[0], gedc, version, &trailer[0]] {
+        mapping.mark(line);
     }
+    let mut partner_families = BTreeSet::new();
     let mut tree = Tree::empty("Imported family".into());
     let mut refs = BTreeMap::new();
     let mut people = BTreeMap::new();
@@ -76,7 +108,15 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
                 .xref
                 .ok_or_else(|| invalid("GEDCOM individual is missing a cross-reference"))?;
             let id = format!("g-person-{}", tree.people.len());
-            let mut names = blocks(record, "NAME").map(|(line, _)| clean_name(line.value));
+            mapping.mark(first);
+            let mut names = blocks(record, "NAME").filter_map(|(line, _)| {
+                let name = clean_name(line.value);
+                if name.is_empty() {
+                    return None;
+                }
+                mapping.mark(line);
+                Some(name)
+            });
             let mut person = Person {
                 id: id.clone(),
                 name: names
@@ -87,16 +127,22 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
                 provenance: imported(key, "GEDCOM individual record"),
                 ..Person::default()
             };
-            if let Some((_, birth)) = blocks(record, "BIRT").next() {
-                person.birth = field(birth, "DATE", 2)
-                    .and_then(decode_date)
-                    .unwrap_or_default();
-                person.place = field(birth, "PLAC", 2).unwrap_or_default().to_owned();
+            if let Some((event, birth)) = blocks(record, "BIRT").next() {
+                person.birth = mapping.date(birth);
+                if let Some(place) = direct(birth, "PLAC", 2).filter(|line| !line.value.is_empty())
+                {
+                    mapping.mark(place);
+                    person.place = place.value.to_owned();
+                }
+                if !person.birth.is_empty() || !person.place.is_empty() {
+                    mapping.mark(event);
+                }
             }
-            if let Some((_, death)) = blocks(record, "DEAT").next() {
-                person.death = field(death, "DATE", 2)
-                    .and_then(decode_date)
-                    .unwrap_or_default();
+            if let Some((event, death)) = blocks(record, "DEAT").next() {
+                person.death = mapping.date(death);
+                if !person.death.is_empty() {
+                    mapping.mark(event);
+                }
             }
             tree.people.push(person);
             refs.insert(key, id);
@@ -133,10 +179,16 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
             let associations: Vec<_> = blocks(person, "FAMC")
                 .filter(|(line, _)| line.value == key)
                 .collect();
-            let fields = if associations.len() == 1 {
-                associations[0].1
+            if partners.is_empty() {
+                continue;
+            }
+            mapping.mark(child);
+            mapping.mark(&record[0]);
+            let fields = if let [(association, fields)] = associations.as_slice() {
+                mapping.mark(association);
+                fields
             } else {
-                &[]
+                &[] as Record<'_>
             };
             let kind = match field(fields, "PEDI", 2) {
                 Some("BIRTH") => Kind::Biological,
@@ -145,7 +197,15 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
                 _ => Kind::Unspecified,
             };
             let explicit = field(fields, "STAT", 2);
+            if kind != Kind::Unspecified {
+                mapping.mark(direct(fields, "PEDI", 2).expect("mapped pedigree marker"));
+            }
+            if matches!(explicit, Some("PROVEN" | "CHALLENGED" | "DISPROVEN")) {
+                mapping.mark(direct(fields, "STAT", 2).expect("mapped status marker"));
+            }
             for partner in &partners {
+                mapping.mark(partner);
+                partner_families.insert((partner.value, key));
                 let parent = reference(&refs, partner.value)?;
                 let child_id = reference(&refs, child.value)?;
                 let status = match explicit {
@@ -178,47 +238,34 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
                 });
             }
         }
-        if let (Some((_, marriage)), [left, right]) =
+        if let (Some((event, marriage)), [left, right]) =
             (blocks(record, "MARR").next(), partners.as_slice())
         {
+            for line in [&record[0], event, left, right] {
+                mapping.mark(line);
+            }
+            partner_families.insert((left.value, key));
+            partner_families.insert((right.value, key));
             tree.unions.push(Union {
                 id: format!("g-union-{}", tree.unions.len()),
                 left: reference(&refs, left.value)?,
                 right: reference(&refs, right.value)?,
                 status: Status::Accepted,
                 provenance: imported(key, "GEDCOM MARR event"),
-                date: field(marriage, "DATE", 2)
-                    .and_then(decode_date)
-                    .unwrap_or_default(),
+                date: mapping.date(marriage),
             });
+        }
+    }
+    for (person, record) in &people {
+        for (line, _) in blocks(record, "FAMS") {
+            if partner_families.contains(&(*person, line.value)) {
+                mapping.mark(line);
+            }
         }
     }
     tree.gedcom_unmapped = lines
         .iter()
-        .filter(|line| {
-            !matches!(
-                line.tag,
-                "HEAD"
-                    | "TRLR"
-                    | "GEDC"
-                    | "VERS"
-                    | "NAME"
-                    | "BIRT"
-                    | "DEAT"
-                    | "PLAC"
-                    | "DATE"
-                    | "INDI"
-                    | "FAM"
-                    | "FAMC"
-                    | "FAMS"
-                    | "HUSB"
-                    | "WIFE"
-                    | "CHIL"
-                    | "MARR"
-                    | "PEDI"
-                    | "STAT"
-            )
-        })
+        .filter(|line| !mapping.retained[line.number])
         .map(|line| line.raw.to_owned())
         .collect();
     tree.gedcom_original = Some(text.to_owned());
@@ -369,6 +416,7 @@ fn parse(text: &str) -> Result<Vec<Line<'_>>, Error> {
             return Err(line_error());
         }
         lines.push(Line {
+            number: lines.len(),
             level,
             tag,
             value,
@@ -411,11 +459,14 @@ fn blocks<'a>(
         })
 }
 
-fn field<'a>(record: Record<'a>, tag: &str, level: usize) -> Option<&'a str> {
+fn direct<'a>(record: Record<'a>, tag: &str, level: usize) -> Option<&'a Line<'a>> {
     record
         .iter()
         .find(|line| line.level == level && line.tag == tag)
-        .map(|line| line.value)
+}
+
+fn field<'a>(record: Record<'a>, tag: &str, level: usize) -> Option<&'a str> {
+    direct(record, tag, level).map(|line| line.value)
 }
 
 fn reference(refs: &BTreeMap<&str, String>, key: &str) -> Result<String, Error> {
