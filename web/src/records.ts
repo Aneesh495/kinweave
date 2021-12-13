@@ -68,7 +68,9 @@ export function linkEditor(tree: Tree, save: Update, link?: Link): void {
     const removeLink = link ? button('Remove link', () => remove('Remove parent link',
         'The current pedigree will no longer use this claim. The previous revision remains available.',
         tree, draft => { draft.links = (draft.links ?? []).filter(item => item.id !== link.id); }, save), 'button danger') : undefined;
-    show(link ? 'Edit parent link' : 'Add parent link', form([child.row, parent.row, kind.row, status.row, group.row, ...provenance.elements],
+    show(link ? 'Edit parent link' : 'Add parent link', ...(link?.alternative && link.status === 'disputed'
+        ? [element('p', 'Use Resolve alternative in disputed parentage to accept this claim and reject competing options together.', 'annotation')]
+        : []), form([child.row, parent.row, kind.row, status.row, group.row, ...provenance.elements],
         'Save parent link', async signal => {
             const updated: Link = { id: link?.id ?? identifier(), child: child.input.value, parent: parent.input.value,
                 kind: kind.value(), status: status.value(), alternative: group.input.value.trim(), provenance: provenance.value() };

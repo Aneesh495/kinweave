@@ -1,5 +1,5 @@
 use kinweave::coefficient::kinship;
-use kinweave::edit::{duplicates, merge, project};
+use kinweave::edit::{duplicates, merge, project, resolve_alternative};
 use kinweave::gedcom;
 use kinweave::model::{invalid, Error, Mode, Tree, MAX_BYTES};
 use kinweave::scenarios::scenarios;
@@ -51,6 +51,10 @@ enum Request {
         right: String,
         #[serde(default)]
         mode: Mode,
+    },
+    ResolveAlternative {
+        tree: Tree,
+        chosen: String,
     },
     Duplicates {
         tree: Tree,
@@ -118,6 +122,7 @@ fn run() -> Result<Value, Error> {
             right,
             mode,
         } => json!(scenarios(&tree, &left, &right, mode)?),
+        Request::ResolveAlternative { tree, chosen } => json!(resolve_alternative(tree, &chosen)?),
         Request::Duplicates { tree } => json!(duplicates(&tree)?),
         Request::Merge { tree, keep, retire } => json!(merge(tree, &keep, &retire)?),
         Request::ImportGedcom {
