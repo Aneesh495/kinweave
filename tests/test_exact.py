@@ -146,6 +146,27 @@ class ExactTest(unittest.TestCase):
         with self.assertRaisesRegex(NativeError, "self-parent"):
             call(dict(op="merge", tree=tree, keep="a", retire="parent"))
 
+    def test_exclusive_claim_resolution_keeps_rejected_evidence(self):
+        tree = make_tree({"a": ["x"], "b": [], "y": []})
+        claims = [
+            dict(id="chosen", child="b", parent="x", kind="biological", status="disputed", alternative="slot"),
+            dict(id="other", child="b", parent="y", kind="biological", status="disputed", alternative="slot",
+                 provenance=dict(source="Fictional archival note")),
+            dict(id="pending", child="b", parent="a", kind="biological", status="disputed", alternative="other-slot"),
+        ]
+        tree["links"].extend(claims)
+        resolved = call(dict(op="resolveAlternative", tree=tree, chosen="chosen"))
+        by_id = {link["id"]: link for link in resolved["links"]}
+        self.assertEqual((by_id["chosen"]["status"], by_id["chosen"]["alternative"]), ("accepted", ""))
+        self.assertEqual(by_id["other"]["status"], "rejected")
+        self.assertEqual(by_id["other"]["provenance"]["source"], "Fictional archival note")
+        self.assertEqual(by_id["pending"]["status"], "disputed")
+        self.assertEqual(self.pair(tree, "a", "b")["primary"], None)
+        self.assertEqual(self.pair(resolved, "a", "b")["primary"], "sibling")
+        claims[0]["parent"] = "b"
+        with self.assertRaises(NativeError):
+            call(dict(op="resolveAlternative", tree=tree, chosen="chosen"))
+
     def test_gedcom_round_trip_and_ambiguous_mapping(self):
         text = ("0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Fiction /One/\n"
                 "1 BIRT\n2 DATE ABT 1920\n1 _KEEP example\n"

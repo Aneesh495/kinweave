@@ -230,3 +230,16 @@ test('restores an exported revision backup into a separate browser workspace', a
     await page.getByRole('button', { name: 'Redo', exact: true }).click();
     await expect(page.locator('#workspace-summary')).toContainText('17 people');
 });
+
+test('resolves an exclusive parentage group in one undoable revision', async ({ page }) => {
+    await opened(page);
+    await page.getByRole('button', { name: 'Review 1 disputed link' }).click();
+    await page.getByRole('button', { name: 'Resolve alternative' }).click();
+    await expect(page.getByText(/Accept Vera Reed as Opal/)).toBeVisible();
+    await page.getByRole('button', { name: 'Confirm accepted parent claim' }).click();
+    await expect(page.getByText(/Resolved parent alternative/)).toBeVisible();
+    await expect(page.locator('#workspace-summary')).toContainText('0 disputed');
+    await page.getByRole('button', { name: 'Revision history' }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('#workspace-summary')).toContainText('1 disputed');
+});

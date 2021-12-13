@@ -1,5 +1,5 @@
 use crate::graph::Graph;
-use crate::model::{endpoint, invalid, Error, Mode, Status, Tree};
+use crate::model::{endpoint, invalid, Error, Kind, Mode, Status, Tree};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -73,6 +73,35 @@ pub fn duplicates(tree: &Tree) -> Result<Vec<Duplicate>, Error> {
             }
         })
         .collect())
+}
+
+pub fn resolve_alternative(mut tree: Tree, chosen: &str) -> Result<Tree, Error> {
+    validate(&tree)?;
+    let selected = tree
+        .links
+        .iter()
+        .find(|link| link.id == chosen)
+        .filter(|link| link.status == Status::Disputed && !link.alternative.is_empty())
+        .ok_or_else(|| invalid("Select a disputed claim in a parent alternative group"))?;
+    if selected.kind == Kind::Unspecified {
+        return Err(invalid(
+            "Specify the parentage type before resolving this claim",
+        ));
+    }
+    let group = selected.alternative.clone();
+    for link in &mut tree.links {
+        if link.alternative != group || link.status != Status::Disputed {
+            continue;
+        }
+        if link.id == chosen {
+            link.status = Status::Accepted;
+            link.alternative.clear();
+        } else {
+            link.status = Status::Rejected;
+        }
+    }
+    validate(&tree)?;
+    Ok(tree)
 }
 
 pub fn merge(mut tree: Tree, keep: &str, retire: &str) -> Result<Merge, Error> {
