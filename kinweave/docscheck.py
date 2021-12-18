@@ -40,9 +40,18 @@ def main():
         for path in (ROOT / directory).glob(extension):
             if "\u2014" in path.read_text():
                 errors.append(f"Em dash in {path.relative_to(ROOT)}")
+    studies = sorted((ROOT / "docs/studies").glob("*.md"))
+    if len(studies) < 8:
+        errors.append("Missing required topic studies")
+    thesis = (ROOT / "docs/THESIS.md").read_text()
+    review = (ROOT / "docs/RESEARCH_REVIEW.md").read_text()
+    for path in studies:
+        link = f"(studies/{path.name})"
+        if link not in thesis or link not in review:
+            errors.append(f"Study is missing from the thesis or the research review: {path.name}")
     if errors:
         raise SystemExit("\n".join(errors))
-    print(f"Checked {len(docs)} prose files and {len(diagrams)} rendered diagrams.")
+    print(f"Checked {len(docs)} prose files, {len(diagrams)} rendered diagrams and {len(studies)} mapped research studies.")
 
 
 if __name__ == "__main__":

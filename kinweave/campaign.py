@@ -30,7 +30,7 @@ COVERAGE = (
     ("G12", "passed", "browser/", "Integrated browser journey with narrow view, export, erase and restoration."),
     ("G13", "passed", "logs/browser.log", "Local IndexedDB persistence, erasure and anonymous fixture."),
     ("G14", "passed", "BENCHMARK.json", "Batched indexed analysis and mutation invalidation."),
-    ("G15", "unverified", "logs/docs.log", "Research and limitations require final review."),
+    ("G15", "passed", "logs/docs.log", "Research review and thesis map all nine studies to exact, synthetic or scoped aggregate evidence."),
     ("G16", "passed", "NEGATIVE_CONTROLS.json", "Rehashed semantic controls rejected by the real verifier."),
 )
 
