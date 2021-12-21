@@ -113,6 +113,22 @@ def replay_duplicate(observations):
     return math.fsum(abs(p - q / total) for p, q in zip(base, raw)) / 2
 
 
+def paired_interval(group):
+    from numpy.random import default_rng
+
+    totals = [math.fsum(values) for values in group.values()]
+    counts = [len(values) for values in group.values()]
+    draws = default_rng(845).integers(0, len(group), size=(1000, len(group)))
+    sampled = sorted(math.fsum(totals[i] for i in draw) / sum(counts[i] for i in draw) for draw in draws)
+
+    def percentile(fraction):
+        place = fraction * (len(sampled) - 1)
+        low = int(place)
+        return sampled[low] + (place - low) * (sampled[low + 1] - sampled[low])
+
+    return percentile(.025), percentile(.975)
+
+
 def check_stress(metrics, groups, paired):
     duplicates = metrics["duplicateObservationStress"]
     need(set(duplicates) == set(groups), "Duplicate replay cohort mismatched")
@@ -129,10 +145,10 @@ def check_stress(metrics, groups, paired):
             row = comparisons[name][condition]
             n = sum(len(values) for values in group.values())
             avg = math.fsum(math.fsum(values) for values in group.values()) / n
+            lower, upper = paired_interval(group)
             need(row["pairs"] == n and row["families"] == len(group)
                  and approximately(row["deltaLogLoss"], avg)
-                 and math.isfinite(row["lower95"]) and math.isfinite(row["upper95"])
-                 and row["lower95"] <= row["upper95"],
+                 and approximately(row["lower95"], lower) and approximately(row["upper95"], upper),
                  "Paired family result mismatch")
 
 
@@ -197,6 +213,18 @@ def audit_walkthrough(directory):
             need(path["relation"] == expected_label, "Impossible exact relationship label")
         need(saved == traces and not result["truncated"] and result["disputedAncestralLinks"] == disputed,
              "Inconsistent walkthrough path or revision result")
+    alternatives = equivalences["assumptions"]
+    bounds = alternatives["kinshipRange"]
+    # The two grandparents on the first path contribute 1/16 together.
+    # The single common great-grandparent on the second contributes 1/128.
+    # The disputed parent leads to neither shared branch.
+    expected_phi = 1 / 16 + 1 / 128
+    need(alternatives["method"] == "enumeration" and alternatives["attempted"] == 2
+         and sorted(case["assumed"] for case in alternatives["cases"]) == [[], ["claim-opal"]]
+         and all(case["kinshipPhi"] == expected_phi for case in alternatives["cases"])
+         and bounds == {"minimumPhi": expected_phi, "maximumPhi": expected_phi,
+                        "evaluatedDistinctCases": 2, "exactForDeclaredAlternatives": True},
+         "Kinship scenario range mismatch")
     subset = equivalences["finalAssessment"]
     need(subset["disposition"] == "Insufficient evidence", "Unsupported confident decision")
     got = {row["key"]: row["weight"] for row in subset["candidates"]}
@@ -416,6 +444,13 @@ def verify(directory: Path, *, pre_controls=False):
     need(reported["real"]["state"] == "blocked" and reported["real"]["verifiedPairs"] == 0,
          "Real evaluation panel required before reporting real accuracy")
     need(acceptance["state"] == "blocked", "Full acceptance cannot pass without the real panel")
+    coverage = read(directory, "COVERAGE.json")
+    accounted = {row["gate"]: row["state"] for row in coverage}
+    need(len(coverage) == len(accounted) == 16
+         and set(accounted) == {f"G{number:02d}" for number in range(1, 17)}
+         and accounted["G09"] == "blocked"
+         and all(accounted[gate] == ("passed" if profile == "full" else "unverified") for gate in ("G10", "G15", "G16")),
+         "Gate coverage or profile scope mismatch")
     if not pre_controls:
         controls = read(directory, "NEGATIVE_CONTROLS.json")
         need(len(controls) == len(CASES) and {row["control"] for row in controls} == {key for key, _ in CASES}
