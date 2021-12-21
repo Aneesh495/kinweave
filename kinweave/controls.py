@@ -17,6 +17,8 @@ CASES = (
     ("family_leak", "Family leakage"),
     ("modified_posterior", "Modified walkthrough posterior"),
     ("duplicate_sensitivity", "Duplicate observation sensitivity mismatch"),
+    ("paired_family_interval", "Paired family result mismatch"),
+    ("kinship_range", "Kinship scenario range mismatch"),
     ("corrupt_file", "Missing, corrupt or unindexed"),
     ("missing_artifact", "Missing, corrupt or unindexed"),
     ("source_mismatch", "Executable source identity mismatch"),
@@ -74,16 +76,21 @@ def change(folder, case):
         data = read(metadata)
         data["pairs"]["sha256"] = fingerprint(target)
         write(metadata, data)
-    elif case == "duplicate_sensitivity":
+    elif case in {"duplicate_sensitivity", "paired_family_interval"}:
         target = folder / "METRICS.json"
         data = read(target)
-        data["duplicateObservationStress"]["all"]["maxGuardedTotalVariation"] = .25
+        if case == "duplicate_sensitivity":
+            data["duplicateObservationStress"]["all"]["maxGuardedTotalVariation"] = .25
+        else:
+            data["pairedFamilyComparison"]["adaptiveMinusFixed"]["all"]["lower95"] -= .05
         write(target, data)
     else:
         target = folder / "WALKTHROUGH.json"
         data = read(target)
         if case == "false_ancestor":
             data["before"]["paths"][0]["ancestor"] = "vera"
+        elif case == "kinship_range":
+            data["assumptions"]["kinshipRange"]["maximumPhi"] *= 2
         elif case == "impossible_exact_label":
             data["before"]["paths"][0]["relation"] = "parent"
         else:

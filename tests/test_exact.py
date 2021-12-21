@@ -163,9 +163,10 @@ class ExactTest(unittest.TestCase):
         self.assertEqual(by_id["pending"]["status"], "disputed")
         self.assertEqual(self.pair(tree, "a", "b")["primary"], None)
         self.assertEqual(self.pair(resolved, "a", "b")["primary"], "sibling")
-        claims[0]["parent"] = "b"
-        with self.assertRaises(NativeError):
-            call(dict(op="resolveAlternative", tree=tree, chosen="chosen"))
+        tree["links"].append(dict(id="cycle-option", child="x", parent="a", kind="biological",
+                                  status="disputed", alternative="cycle-slot"))
+        with self.assertRaisesRegex(NativeError, "cycle"):
+            call(dict(op="resolveAlternative", tree=tree, chosen="cycle-option"))
 
     def test_gedcom_round_trip_and_ambiguous_mapping(self):
         text = ("0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Fiction /One/\n"
