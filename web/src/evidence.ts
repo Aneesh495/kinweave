@@ -17,6 +17,7 @@ export class Review {
     private answers: Answer[] = [];
     private population = 'record_review';
     private result: Assessment | null = null;
+    private appliedObservations: Answer[] = [];
     private token: AbortController | undefined;
     private pairTitle = '';
     private pedigreeFacts: string[] = [];
@@ -26,6 +27,7 @@ export class Review {
         this.token?.abort();
         this.answers = [];
         this.result = null;
+        this.appliedObservations = [];
         this.pairTitle = pairTitle;
         this.summary = null;
         this.pedigreeFacts = [];
@@ -54,9 +56,11 @@ export class Review {
         }
         questions.setAttribute('aria-busy', 'true');
         try {
-            const answer = await request<Assessment>('assessment', { answers: this.answers, population: this.population }, controller.signal);
+            const submitted = this.answers.slice();
+            const answer = await request<Assessment>('assessment', { answers: submitted, population: this.population }, controller.signal);
             if (!controller.signal.aborted) {
                 this.result = answer;
+                this.appliedObservations = submitted;
                 this.render();
             }
         } catch (error) {
@@ -73,7 +77,7 @@ export class Review {
             population: result.population, disposition: result.disposition,
             reason: result.reason, confidenceSet: result.confidenceSet,
             candidates: result.candidates,
-            observations: this.answers.map(({ key, value }) => ({ key, value })),
+            observations: this.appliedObservations.map(({ key, value }) => ({ key, value })),
         };
     }
 

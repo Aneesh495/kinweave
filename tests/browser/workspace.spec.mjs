@@ -243,3 +243,30 @@ test('resolves an exclusive parentage group in one undoable revision', async ({ 
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect(page.locator('#workspace-summary')).toContainText('1 disputed');
 });
+
+test('keeps redacted posterior exports paired with the applied observations', async ({ page }) => {
+    await opened(page);
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    await page.route('**/api/assessment', async route => {
+        if (route.request().postDataJSON().answers.length) await delayed;
+        await route.continue();
+    });
+    await page.getByRole('button', { name: 'Review evidence', exact: true }).click();
+    await expect(page.getByText('Insufficient evidence')).toBeVisible();
+    try {
+        const pendingRequest = page.waitForRequest(req =>
+            req.url().includes('/api/assessment') && req.postDataJSON().answers.length === 1);
+        await page.getByRole('button', { name: 'Yes', exact: true }).click();
+        await pendingRequest;
+        await page.getByRole('button', { name: 'Export', exact: true }).click();
+        const download = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Export redacted relationship report' }).click();
+        const report = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+        expect(report.assessment.observations).toHaveLength(0);
+    } finally {
+        release();
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.getByText('Previous answers')).toBeVisible();
+});

@@ -25,7 +25,7 @@ let workspace: Workspace;
 let persisted: string | null = null;
 let mode: Mode = 'biological';
 let panel: Tab = 'tree';
-let generations: Record<string, number> = {};
+let layout: { tree: Tree; mode: Mode; generations: Record<string, number> } | null = null;
 let work: AbortController | undefined;
 let visiblePair: Pair | null = null;
 let zoom = 1;
@@ -60,6 +60,9 @@ async function activate(demo: boolean): Promise<void> {
     right.value = '';
     currentFilter = '';
     recordsPage = 0;
+    work?.abort();
+    visiblePair = null;
+    layout = null;
     renderWorkspace();
     resetReview();
     navigate('tree');
@@ -92,7 +95,7 @@ function renderWorkspace(): void {
 }
 
 function renderDiagram(): void {
-    if (workspace && panel === 'tree') draw(graph, tree(), generations, visiblePair, mode, zoom, wrap.clientWidth,
+    if (workspace && panel === 'tree') draw(graph, tree(), layout?.generations ?? {}, visiblePair, mode, zoom, wrap.clientWidth,
         id => personEditor(tree(), commit, tree().people.find(person => person.id === id)));
 }
 async function updateGraph(reuseIndex = false): Promise<void> {
@@ -106,10 +109,11 @@ async function updateGraph(reuseIndex = false): Promise<void> {
     visiblePair = null;
     results.setAttribute('aria-busy', 'true');
     try {
-        const projected = reuseIndex ? { generations } : await request<{ generations: Record<string, number> }>('native',
+        const savedLayout = reuseIndex && layout?.tree === doc && layout.mode === view ? layout : null;
+        const projected = savedLayout ?? await request<{ generations: Record<string, number> }>('native',
             { op: 'inspect', tree: doc, mode: view }, current.signal);
         if (current.signal.aborted) return;
-        generations = projected.generations;
+        layout = { tree: doc, mode: view, generations: projected.generations };
         renderDiagram();
         if (!a || !b) {
             results.replaceChildren(element('p', 'Add or import people to compare their relationship.', 'annotation'));
@@ -242,8 +246,9 @@ function renderRecords(): void {
 
 async function alternativeDialog(): Promise<void> {
     const doc = tree();
-    const cases = await request<Cases>('native', { op: 'scenarios', tree: doc, mode, left: left.value, right: right.value });
-    if (doc !== tree()) return;
+    const query = { mode, left: left.value, right: right.value };
+    const cases = await request<Cases>('native', { op: 'scenarios', tree: doc, ...query });
+    if (doc !== tree() || query.mode !== mode || query.left !== left.value || query.right !== right.value) return;
     const content = element('div', undefined, 'dialog-stack');
     if (cases.truncated) content.append(element('p', `Showing a bounded sample of ${cases.attempted} attempts. Other valid combinations may exist.`, 'annotation'));
     const percent = new Intl.NumberFormat('en', { style: 'percent', maximumFractionDigits: 4 });
