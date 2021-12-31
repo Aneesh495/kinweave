@@ -31,3 +31,25 @@ There are 14,946 synthetic pairs with one to three observed answers. All records
 ## Verification
 
 The verifier replayed 48 held-out posterior probes, recalculated proper scores from saved vectors, checked family partitions, recomputed independent fixture paths and inheritance spans, and rejected five rehashed semantic changes and three integrity/source defects. The full command and strict verifier report the real evaluation gate as blocked. [Verifier](../kinweave/verify.py), [control runner](../kinweave/controls.py), [reproduction](RUNBOOK.md)
+
+## Follow-up v3
+
+Run **kinweave-full-v3-r1** executed from clean source [2427851](https://github.com/Aneesh495/kinweave/commit/2427851657fa2e3432e382755e480fdd61aa3659). The preserved manifest SHA-256 is `3a9cacf4e2c641a52e0f301b1e8fe4fbe916ecb2fe94ebfcc66b2d53101740e9`. Its frozen data hash matches v2, with 104,000 pairs and 19,680 held-out pairs across 246 families. It retrained nine models from the previous protocol. The follow-up provides new evidence for G10 and G15 while G09 is blocked for real predictive calibration. [Protocol](EXPERIMENT_PLAN.md), [research review](RESEARCH_REVIEW.md)
+
+### Duplicate reports and context
+
+Identical-source replay changed zero of 16,642 eligible held-out posteriors. In the counterfactual that counted the copy as an independent source, mean total variation was 0.1165. The guarded maximum was zero in all five generator conditions. The independent verifier repeated the posterior calculation, rebuilt family bootstrap intervals, and checked a rehashed false duplicate-sensitivity result.
+
+The weak cue reduced log loss overall by 0.0187 with a paired family bootstrap interval of [0.0133, 0.0243] for the improvement. It increased loss by 0.0216 in mixed ascertainment and 0.0257 under endogamy. Their intervals for the increases were [0.0145, 0.0275] and [0.0209, 0.0305]. The cue remains outside the interactive inference path. Simulated sharing reduced loss by 0.7774 overall with interval [0.7654, 0.7891] and is still a synthetic fit comparison. [Context study](studies/05-confounding.md)
+
+### Source-aware questions
+
+The revised adaptive survey ranks questions conditional on their planned source group. Average burden was 3.430 versus 3.700 for fixed ordering. Its mean log loss improved by 0.0176 over fixed, with interval [0.0138, 0.0212]. The point estimate fell short of the 0.02 practical improvement threshold. The v2 policy's 0.0215 improvement remains recorded in its own run. [Question study](studies/06-questions.md)
+
+### Editor, scope and verification
+
+The editor reports an exact pedigree coefficient range over exhaustively enumerated declared alternatives, or an observed range when search is bounded. A user can resolve an exclusive group in one undoable revision. GEDCOM import now identifies recognized tags whose values were omitted from the mapped tree and keeps the original source text available. Nine browser tests covered these flows, including redacted export during a pending assessment. The verifier checked eleven rejected bundles, including the amended interval and range controls.
+
+Published close-relative data establish a separate descriptive comparison. The study reports 146 conflicting entries among 7,197 originally reported entries in the selected rows. It includes no Kinweave question answers or independent cousin-degree predictions. Strict acceptance still rejects the missing real calibration panel. [Documented aggregate comparison](studies/09-published-record-disagreement.md)
+
+The native benchmark completed 30 batches of 32 queries on a synthetic graph of 10,000 people. Median batch time was 52.9 ms and p95 was 57.8 ms in this run. Use the recorded executable checkout to reproduce or verify the full run with the commands in the [runbook](RUNBOOK.md).

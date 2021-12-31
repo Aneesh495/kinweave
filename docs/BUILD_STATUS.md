@@ -14,4 +14,4 @@ Public preview source. The local editor and deterministic biological and social 
 
 [Experiment protocol](EXPERIMENT_PLAN.md), [data card](DATA.md), [thesis](THESIS.md), [reproduction commands](RUNBOOK.md).
 
-Full synthetic run `kinweave-full-v2-r1` was verified from the executable source commit recorded in the [results](RESULTS.md). The preview records an incomplete overall acceptance.
+Full synthetic runs `kinweave-full-v2-r1` and `kinweave-full-v3-r1` were verified from the executable commits recorded in the [results](RESULTS.md). The newer run adds evidence for G10 and G15. Strict acceptance remains blocked on G09.
