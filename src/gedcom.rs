@@ -464,10 +464,10 @@ fn decode_date(value: &str) -> Option<String> {
 
 fn decode_endpoint(value: &str) -> Option<String> {
     let pieces: Vec<_> = value.split_whitespace().collect();
-    let (year, month, day) = match pieces.as_slice() {
-        &[year] => (year, None, None),
-        &[month, year] => (year, Some(month), None),
-        &[day, month, year] => (year, Some(month), Some(day)),
+    let (year, month, day) = match *pieces.as_slice() {
+        [year] => (year, None, None),
+        [month, year] => (year, Some(month), None),
+        [day, month, year] => (year, Some(month), Some(day)),
         _ => return None,
     };
     let mut output = format!("{:04}", year.parse::<u16>().ok()?);
@@ -496,9 +496,9 @@ fn encode_date(value: &str) -> String {
 fn encode_endpoint(value: &str) -> String {
     let fields: Vec<_> = value.split('-').collect();
     let month = |s: &str| MONTHS[s.parse::<usize>().expect("validated month") - 1];
-    match fields.as_slice() {
-        &[y, m, d] => format!("{} {} {y}", d.trim_start_matches('0'), month(m)),
-        &[y, m] => format!("{} {y}", month(m)),
+    match *fields.as_slice() {
+        [y, m, d] => format!("{} {} {y}", d.trim_start_matches('0'), month(m)),
+        [y, m] => format!("{} {y}", month(m)),
         _ => value.to_owned(),
     }
 }

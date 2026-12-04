@@ -1,0 +1,39 @@
+name: Full acceptance
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14.2'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.21.0'
+      - name: Install pinned dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y graphviz
+          python3 -m pip install -r requirements.txt
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          rustup toolchain install 1.88.0 --profile minimal --component rustfmt --component clippy
+      - name: Run full campaign
+        run: make acceptance PROFILE=full RUN_ID=full-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Preserve executed evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: acceptance-${{ github.sha }}
+          path: evidence/runs/
+          retention-days: 14
+          if-no-files-found: ignore

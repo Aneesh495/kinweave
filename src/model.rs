@@ -373,7 +373,7 @@ fn date_endpoint(value: &str) -> Result<DateInterval, Error> {
     let year = parts
         .next()
         .filter(|s| s.len() == 4)
-        .and_then(|s| digits::<u16>(s))
+        .and_then(digits::<u16>)
         .ok_or_else(error)?;
     if year == 0 {
         return Err(error());
