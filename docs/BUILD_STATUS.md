@@ -13,3 +13,5 @@ Public preview source. The local editor and deterministic biological and social 
 | G16 | The verifier checks source binding, exact claims and raw outcomes. |
 
 [Experiment protocol](EXPERIMENT_PLAN.md), [data card](DATA.md), [thesis](THESIS.md), [reproduction commands](RUNBOOK.md).
+
+Full synthetic run `kinweave-full-v2-r1` was verified from the executable source commit recorded in the [results](RESULTS.md). The preview records an incomplete overall acceptance.
