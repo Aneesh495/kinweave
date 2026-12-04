@@ -26,6 +26,8 @@ test('mixed pedigree, remove disputed claim, answer, abstain and reopen', async 
     await expect(page.locator('.path-row').getByText('Hollis Vale', { exact: true })).toBeVisible();
     await capture(page, testInfo, 'pedigree.png');
     await page.getByRole('button', { name: 'Review 1 disputed link' }).click();
+    await expect(page.getByText('Kinship range across declared alternatives')).toBeVisible();
+    await expect(page.getByText(/7\.0313% across 2 evaluated scenarios/)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Disputed parentage' })).toBeVisible();
     await page.getByRole('button', { name: 'Edit disputed link' }).click();
     await expect(page.getByLabel('Record status')).toHaveValue('disputed');

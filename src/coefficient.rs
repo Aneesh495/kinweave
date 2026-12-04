@@ -16,6 +16,14 @@ pub struct Coefficient {
 
 pub fn kinship(tree: &Tree, left: &str, right: &str) -> Result<Coefficient, Error> {
     let graph = Graph::new(tree, Mode::Biological)?;
+    projected_kinship(&graph, left, right)
+}
+
+pub(crate) fn projected_kinship(
+    graph: &Graph<'_>,
+    left: &str,
+    right: &str,
+) -> Result<Coefficient, Error> {
     let a = endpoint(&graph.ids, left)?;
     let b = endpoint(&graph.ids, right)?;
     let left_nodes = graph.ancestors(a);
