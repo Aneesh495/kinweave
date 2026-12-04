@@ -309,9 +309,14 @@ function renderHistory(): void {
     required('undo', 'button').disabled = parentIndex(workspace) < 0;
     required('redo', 'button').disabled = nextIndex(workspace) < 0;
     const display = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    required('history', 'div').replaceChildren(...workspace.history.map((revision, index) =>
-        record(revision.description, `${display.format(new Date(revision.at))} · ${index === workspace.cursor ? 'Current revision' : 'Revision ' + (index + 1)}`,
-            index === workspace.cursor ? undefined : button('Restore revision', () => safeguard(() => moveHistory(index))))).reverse());
+    const rows = workspace.history.map((revision, index) => {
+        const parent = parentIndex(workspace, index);
+        const label = index === workspace.cursor ? 'Current revision' : 'Revision ' + (index + 1);
+        const relationship = parent < 0 ? '' : ' · from ' + (parent + 1);
+        return record(revision.description, `${display.format(new Date(revision.at))} · ${label}${relationship}`,
+            index === workspace.cursor ? undefined : button('Restore revision', () => safeguard(() => moveHistory(index))));
+    });
+    required('history', 'div').replaceChildren(...rows.reverse());
 }
 
 function openImport(): void {

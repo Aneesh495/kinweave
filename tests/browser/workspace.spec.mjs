@@ -144,3 +144,63 @@ test('uses documented path facts and keeps a consented sharing summary ephemeral
     await page.getByRole('button', { name: 'Review evidence', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Review optional sharing summary' })).toBeVisible();
 });
+
+test('migrates older IndexedDB documents and retains branch history', async ({ page }) => {
+    await opened(page);
+    await page.evaluate(async () => {
+        const db = await new Promise(resolve => {
+            const req = indexedDB.open('kinweave-local', 2);
+            req.onsuccess = () => resolve(req.result);
+        });
+        await new Promise((resolve, reject) => {
+            const tx = db.transaction('workspace', 'readwrite');
+            tx.objectStore('workspace').put({
+                schema: 1, title: 'Older synthetic example',
+                people: [{ id: 'a', name: 'A Fiction', aliases: ['Alias Fiction'] }, { id: 'b', name: 'B Fiction' }],
+                links: [{ id: 'edge-1', child: 'b', parent: 'a', kind: 'biological' }],
+            }, 'private');
+            tx.oncomplete = resolve;
+            tx.onerror = reject;
+        });
+        db.close();
+        sessionStorage.setItem('kinweave-view', 'private');
+    });
+    await page.reload();
+    await expect(page.locator('.result-hero strong')).toHaveText('parent');
+    for (const name of ['C Fiction', 'D Fiction']) {
+        await page.getByRole('button', { name: 'Add person', exact: true }).click();
+        await page.getByLabel('Display name').fill(name);
+        await page.getByRole('button', { name: 'Save person' }).click();
+        await expect(page.getByRole('dialog')).toBeHidden();
+    }
+    await page.getByRole('button', { name: 'Revision history' }).click();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    await expect(page.locator('#workspace-summary')).toContainText('3 people');
+    await page.getByRole('button', { name: 'Add person', exact: true }).click();
+    await page.getByLabel('Display name').fill('E Fiction');
+    await page.getByRole('button', { name: 'Save person' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(page.getByText(/Revision 3 · from 2/, { exact: false })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('.result-hero strong')).toHaveText('parent');
+    await page.getByRole('button', { name: 'People & records' }).click();
+    await page.getByRole('searchbox', { name: 'Filter local records' }).fill('Alias Fiction');
+    await expect(page.locator('#records strong').getByText('A Fiction', { exact: true })).toBeVisible();
+});
+
+test('prevents stale edits from a second browser tab', async ({ context, page }) => {
+    await opened(page);
+    const second = await context.newPage();
+    await opened(second);
+    await page.getByRole('button', { name: 'Add person', exact: true }).click();
+    await page.getByLabel('Display name').fill('Saved Fiction');
+    await page.getByRole('button', { name: 'Save person' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await second.getByRole('button', { name: 'Add person', exact: true }).click();
+    await second.getByLabel('Display name').fill('Stale Fiction');
+    await second.getByRole('button', { name: 'Save person' }).click();
+    await expect(second.getByRole('alert')).toContainText('This tree changed in another tab');
+    await second.reload();
+    await expect(second.getByRole('button', { name: 'Edit Saved Fiction' })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'Edit Stale Fiction' })).toHaveCount(0);
+});
