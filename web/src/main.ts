@@ -7,7 +7,7 @@ import { describe, factEditor, linkEditor, personEditor, unionEditor } from './r
 import { pairView } from './relationship.js';
 import { backup, decodedBackup, edit, MAX_HISTORY_BYTES, nextIndex, parentIndex, save, seed, stored } from './store.js';
 import type { Workspace } from './store.js';
-import type { Cases, Coefficient, Mode, Pair, Tree } from './types.js';
+import type { Cases, Coefficient, Link, Mode, Pair, Tree } from './types.js';
 
 const demoFile = '/demo.json';
 const EMPTY: Tree = { schema: 1, title: 'My family', people: [], links: [], facts: [], unions: [] };
@@ -268,10 +268,31 @@ async function alternativeDialog(): Promise<void> {
             content.append(record(labels.join(', ') || 'Accepted records only', summary));
         }
     }
-    for (const link of (doc.links ?? []).filter(link => link.status === 'disputed').slice(0, 50)) content.append(
-        record(name(link.parent) + ' → ' + name(link.child), describe(link.provenance),
-            button('Edit disputed link', () => linkEditor(doc, commit, link))));
+    for (const link of (doc.links ?? []).filter(link => link.status === 'disputed').slice(0, 50)) {
+        const item = element('div', undefined, 'row-actions');
+        item.append(button('Edit disputed link', () => linkEditor(doc, commit, link)));
+        if (link.alternative && link.kind !== 'unspecified') {
+            item.append(button('Resolve alternative', () => resolveAlternative(doc, link)));
+        }
+        content.append(record(name(link.parent) + ' → ' + name(link.child), describe(link.provenance), item));
+    }
     show('Disputed parentage', content);
+}
+
+function resolveAlternative(doc: Tree, link: Link): void {
+    const rejected = (doc.links ?? []).filter(candidate =>
+        candidate.id !== link.id && candidate.status === 'disputed' && candidate.alternative === link.alternative);
+    const explanation = rejected.length
+        ? `${rejected.map(candidate => name(candidate.parent)).join(', ')} will be marked rejected in this revision. Their original records stay in history.`
+        : 'This assumption becomes an accepted parent claim in the new revision.';
+    show('Resolve parent alternative',
+        element('p', `Accept ${name(link.parent)} as ${name(link.child)}’s ${link.kind} parent?`, 'annotation'),
+        element('p', explanation, 'annotation'),
+        form([], 'Confirm accepted parent claim', async signal => {
+            if (doc !== tree()) throw new Error('The tree changed while this review was open.');
+            const resolved = await request<Tree>('native', { op: 'resolveAlternative', tree: doc, chosen: link.id }, signal);
+            await commit(resolved, 'Resolved parent alternative', signal);
+        }));
 }
 
 async function duplicateDialog(): Promise<void> {
