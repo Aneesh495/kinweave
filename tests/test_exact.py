@@ -154,7 +154,9 @@ class ExactTest(unittest.TestCase):
                 "0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 CHIL @I3@\n0 TRLR\n")
         result = call(dict(op="importGedcom", text=text, trustProvenSingleParent=True))
         self.assertEqual(result["disputed"], 2)
-        self.assertIn("1 _KEEP example", result["tree"]["gedcomUnmapped"])
+        self.assertEqual(result["tree"]["gedcomUnmapped"], ["1 BIRT", "2 DATE ABT 1920", "1 _KEEP example"])
+        self.assertEqual(result["unmappedLines"], 3)
+        self.assertEqual(call(dict(op="exportGedcom", tree=result["tree"]))["omitted"], 3)
         self.assertEqual(call(dict(op="exportGedcom", tree=result["tree"], original=True))["text"], text)
         document = make_tree({"b": ["a"]})
         document["people"][0]["birth"] = "1920-05/1920-07-31"
