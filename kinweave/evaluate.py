@@ -6,12 +6,13 @@ from functools import lru_cache
 import json
 from pathlib import Path
 
-from kinweave.inference import BY_KEY, CLASSES, PRIORS, QUESTION_SETS, posterior, rank_questions
+from kinweave.inference import BY_KEY, CLASSES, PRIORS, QUALITY, QUESTION_SETS, posterior, rank_questions, yes_probability
 from kinweave.learn import SEEDS, VARIANTS, feature_vector, file_hash, np, predict, rows, write_json
 
 THRESHOLDS = (.5, .7, .9, .95)
 FIXED = ("parents", "grandparent", "greatGrandparent")
 BOOTSTRAP_SEED = 845
+GROUP_PLAN = {key: "source-a" for key in FIXED}
 
 
 def entries(observations):
@@ -27,7 +28,7 @@ def reference(observations, population="record_review", *, grouped=True):
 
 @lru_cache(maxsize=3500)
 def select(observations):
-    proposed = rank_questions(entries(observations), "record_review")
+    proposed = rank_questions(entries(observations), "record_review", proposed_groups=GROUP_PLAN)
     return proposed[0][1].key if proposed else ""
 
 
@@ -110,6 +111,71 @@ def confident_degree(probabilities, truth, rows):
     }
 
 
+@lru_cache(maxsize=3500)
+def duplicate_posteriors(observations):
+    answers = entries(observations)
+    repeated = next((row for row in answers if row["value"] != "skip"), None)
+    if repeated is None:
+        return None
+    baseline = posterior(answers)
+    guarded = posterior([*answers, repeated.copy()])
+    question, answer = BY_KEY[repeated["key"]], repeated["value"]
+    yes = [sum(weight * yes_probability(question, i, q) for q, weight in enumerate(QUALITY))
+           for i in range(len(CLASSES))]
+    unguarded = [p * (q if answer == "yes" else (1 - q)) for p, q in zip(baseline, yes)]
+    total = sum(unguarded)
+    return baseline, guarded, [value / total for value in unguarded]
+
+
+def total_variation(a, b):
+    return sum(abs(x - y) for x, y in zip(a, b)) / 2
+
+
+def duplicate_stress(answers, rows):
+    all_conditions = defaultdict(list)
+    for observations, row in zip(answers, rows):
+        vectors = duplicate_posteriors(observations)
+        if vectors is None:
+            continue
+        base, guarded, unguarded = vectors
+        res = (total_variation(base, guarded), total_variation(base, unguarded))
+        all_conditions["all"].append(res)
+        all_conditions[row["condition"]].append(res)
+    return {condition: {
+        "pairs": len(records),
+        "maxGuardedTotalVariation": max(guarded for guarded, _ in records),
+        "meanIndependentReplayTotalVariation": float(np.mean([unguarded for _, unguarded in records])),
+    } for condition, records in all_conditions.items()}
+
+
+def paired_bootstrap(deltas, families):
+    blocks = defaultdict(lambda: [0., 0])
+    for delta, family in zip(deltas, families):
+        blocks[family][0] += delta
+        blocks[family][1] += 1
+    values = np.asarray(list(blocks.values()))
+    rng = np.random.default_rng(BOOTSTRAP_SEED)
+    choices = rng.integers(len(values), size=(1000, len(values)))
+    sample = values[choices].sum(axis=1)
+    lower, upper = np.quantile(sample[:, 0] / sample[:, 1], [.025, .975])
+    return {"pairs": len(deltas), "families": len(blocks), "deltaLogLoss": float(np.mean(deltas)),
+            "lower95": float(lower), "upper95": float(upper)}
+
+
+def paired_results(results, rows, truth, conditions):
+    index = np.arange(len(truth))
+    losses = {name: -np.log(mat[index, truth].clip(1e-14, 1)) for name, mat in results.items()}
+    scores = {name: np.mean([losses[f"{name}-{seed}"] for seed in SEEDS], axis=0) for name in VARIANTS}
+    comparisons = {
+        "weakMinusRecords": scores["weak_context"] - scores["records"],
+        "sharingMinusRecords": scores["simulated_dna"] - scores["records"],
+        "adaptiveMinusFixed": losses["adaptive"] - losses["fixed"],
+    }
+    cohorts = {"all": index, **conditions}
+    return {name: {condition: paired_bootstrap(delta[indices], [rows[i]["family"] for i in indices])
+                   for condition, indices in cohorts.items()} for name, delta in comparisons.items()}
+
+
 def evaluate(directory: Path):
     data = directory / "pairs.jsonl"
     fingerprint = file_hash(data)
@@ -169,9 +235,11 @@ def evaluate(directory: Path):
     tmp.replace(directory / "predictions.jsonl")
     sensitivity = float(np.abs(broad - bayesian).sum(axis=1).mean() / 2)
     score = {
-        "profile": "synthetic-family-held-out-v1",
+        "profile": "synthetic-family-held-out-v3",
         "families": len(set(ids)), "pairs": len(test), "metrics": metrics, "strata": strata_metrics,
         "priorMeanTotalVariation": sensitivity,
+        "duplicateObservationStress": duplicate_stress(answers, test),
+        "pairedFamilyComparison": paired_results(results, test, truth, strata["condition"]),
         "sharedSourceMeanTotalVariation": float(np.abs(separate - bayesian).sum(axis=1).mean() / 2),
         "syntheticConfidentDegree": {name: confident_degree(mat, truth, test) for name, mat in results.items()},
         "dataSha256": fingerprint,
