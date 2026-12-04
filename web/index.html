@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Kinweave · Pedigree workbench</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/assets/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to workspace</a>
+  <aside class="rail" aria-label="Workspace navigation">
+    <div class="brand">
+      <img src="/mark.svg" alt="" width="34" height="34">
+      <div>Kinweave<small>Pedigree workbench</small></div>
+    </div>
+    <div class="nav-group">
+      <h2>Workspace</h2>
+      <button class="nav-button active" data-panel="tree" aria-current="page"><span aria-hidden="true">⌘</span> Pedigree</button>
+      <button class="nav-button" data-panel="people"><span aria-hidden="true">♙</span> People & records</button>
+      <button class="nav-button" data-panel="evidence"><span aria-hidden="true">◇</span> Evidence review</button>
+      <button class="nav-button" data-panel="history"><span aria-hidden="true">↶</span> Revision history</button>
+    </div>
+    <div class="nav-group files">
+      <h2>Files & privacy</h2>
+      <button class="nav-button" id="open-import"><span aria-hidden="true">↑</span> Import</button>
+      <button class="nav-button" id="open-export"><span aria-hidden="true">↓</span> Export</button>
+      <button class="nav-button" id="open-privacy"><span aria-hidden="true">○</span> Privacy controls</button>
+    </div>
+    <div class="rail-footer">
+      <span aria-hidden="true" class="status-dot"></span><div>Local workspace<small>Saved on this device</small></div>
+    </div>
+  </aside>
+
+  <main id="content">
+    <header class="topbar">
+      <div><span class="crumb">Workspace</span><span class="divider">/</span><strong id="top-title">Fern &amp; Vale family</strong></div>
+      <div class="top-actions">
+        <span class="save-indicator" id="save-indicator">Opening workspace</span>
+        <button id="add-person" class="button solid" type="button"><span aria-hidden="true">＋</span> Add person</button>
+      </div>
+    </header>
+    <section class="workbench">
+      <div class="masthead">
+        <span class="eyebrow" id="workspace-type">Synthetic example</span>
+        <h1 id="workspace-title">Fern &amp; Vale family</h1>
+        <p id="workspace-summary"></p>
+      </div>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+
+      <section id="panel-tree" aria-label="Pedigree" class="panel">
+        <div class="desktop-grid">
+          <section class="card graph-card" aria-labelledby="graph-title">
+            <header class="card-header graph-header">
+              <div><h2 id="graph-title">Pedigree</h2><p>Follow documented connections across generations.</p></div>
+              <label class="select-label"><span class="sr-only">Parentage view</span>
+                <select id="mode"><option value="biological">Biological view</option><option value="social">Social view</option></select>
+              </label>
+            </header>
+            <div class="graph-wrap" id="graph-wrap" tabindex="0" aria-label="Scrollable pedigree diagram">
+              <div id="graph"></div>
+            </div>
+            <footer class="graph-footer">
+              <div class="legend"><span><i class="sample documented"></i> Documented</span><span><i class="sample alternate"></i> Other branch</span><span><i class="sample disputed"></i> Disputed</span></div>
+              <div class="zoom"><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="zoom-fit" type="button" aria-label="Reset zoom">Fit</button><button id="zoom-in" type="button" aria-label="Zoom in">+</button></div>
+            </footer>
+          </section>
+
+          <section class="card pair-card" aria-labelledby="pair-title">
+            <header class="card-header"><div><h2 id="pair-title">Relationship</h2><p>Compare two people in this pedigree.</p></div></header>
+            <div class="pair-body">
+              <div class="pair-controls">
+                <label>Person A<select id="left"></select></label><label>Person B<select id="right"></select></label>
+              </div>
+              <div id="pair-results" aria-live="polite"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section id="panel-people" class="panel" aria-labelledby="people-title" hidden>
+        <div class="card"><header class="card-header list-header"><div><h2 id="people-title">People &amp; records</h2><p>Edit people, parentage, unions and source facts.</p></div>
+          <div class="row-actions"><button type="button" class="button" id="new-link">Add parent link</button><button type="button" class="button" id="new-union">Add union</button><button type="button" class="button" id="new-fact">Add source fact</button></div></header>
+          <div id="records" class="pane"></div>
+        </div>
+      </section>
+      <section id="panel-evidence" class="panel" aria-labelledby="evidence-title" hidden>
+        <div class="desktop-grid evidence-grid">
+          <section class="card"><header class="card-header"><div><h2 id="evidence-title">Evidence review</h2><p>Use only facts you have permission to review.</p></div></header><div id="questionnaire" class="pane"></div></section>
+          <section class="card"><header class="card-header"><div><h2>Candidate relationships</h2><p>Weights under a synthetic sampling model.</p></div></header><div id="posterior" class="pane" aria-live="polite"></div></section>
+        </div>
+      </section>
+      <section id="panel-history" class="panel" aria-labelledby="history-title" hidden>
+        <div class="card"><header class="card-header list-header"><div><h2 id="history-title">Revision history</h2><p>Restore a prior version of the active local tree.</p></div>
+          <div class="row-actions"><button type="button" class="button" id="undo">Undo</button><button type="button" class="button" id="redo">Redo</button></div></header>
+          <div id="history" class="pane"></div>
+        </div>
+      </section>
+    </section>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button type="button" id="dialog-close" class="plain" aria-label="Close dialog">×</button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+</body>
+</html>
