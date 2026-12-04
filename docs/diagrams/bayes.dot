@@ -1,0 +1,20 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Evidence and related sources", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Declared prior"];
+  n1 [label="Candidate class"];
+  n2 [label="Source group quality"];
+  n3 [label="Yes or no record"];
+  n4 [label="Joint likelihood"];
+  n5 [label="Posterior"];
+  n6 [label="Credible set and abstention"];
+  n0 -> n1 [label="mass"];
+  n1 -> n3 [label="class probabilities"];
+  n2 -> n3 [label="shared error"];
+  n1 -> n4 [label="class"];
+  n3 -> n4 [label="multiply within quality state"];
+  n4 -> n5 [label="marginalize and normalize"];
+  n5 -> n6 [label="sort and scope"];
+}

@@ -1,0 +1,21 @@
+digraph Kinweave {
+  graph [bgcolor="#fbfaf7", rankdir=TB, label="Independent correctness boundaries", labelloc=t, fontsize=19, fontname="Helvetica", pad=0.28, nodesep=0.24, ranksep=0.43];
+  node [shape=box, style="rounded,filled", fillcolor="#fff6ed", color="#b6a394", fontcolor="#352d24", fontname="Helvetica", fontsize=12, margin="0.15,0.095"];
+  edge [color="#795d50", fontcolor="#5c5048", fontname="Helvetica", fontsize=10, arrowsize=0.7];
+
+  n0 [label="Tiny pedigrees"];
+  n1 [label="Native graph"];
+  n2 [label="Enumerating oracle"];
+  n3 [label="Mendelian fixture"];
+  n4 [label="Native coefficient"];
+  n5 [label="Exact enumerated alleles"];
+  n6 [label="Browser storage"];
+  n7 [label="Reload and erasure"];
+  n0 -> n1 [label="production"];
+  n0 -> n2 [label="reference"];
+  n1 -> n2 [label="compare traces"];
+  n3 -> n4 [label="tabulate"];
+  n3 -> n5 [label="exhaust transmission"];
+  n4 -> n5 [label="compare phi"];
+  n6 -> n7 [label="exercise UI"];
+}
