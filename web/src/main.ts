@@ -245,15 +245,16 @@ async function alternativeDialog(): Promise<void> {
     const cases = await request<Cases>('native', { op: 'scenarios', tree: doc, mode, left: left.value, right: right.value });
     if (doc !== tree()) return;
     const content = element('div', undefined, 'dialog-stack');
-    if (cases.truncated) content.append(element('p', 'This set exceeds the scenario enumeration budget. Review disputed links individually.', 'annotation'));
-    else {
-        if (cases.invalidCases) content.append(element('p', `${cases.invalidCases} combinations violated pedigree rules.`, 'annotation'));
+    if (cases.truncated) content.append(element('p', `Showing a bounded sample of ${cases.attempted} attempts. Other valid combinations may exist.`, 'annotation'));
+    {
+        if (cases.invalidCases) content.append(element('p', `${cases.invalidCases} attempts violated pedigree rules.`, 'annotation'));
         for (const scenario of cases.cases) {
             const labels = scenario.assumed.flatMap(id => {
                 const edge = doc.links?.find(link => link.id === id);
                 return edge ? [name(edge.parent) + ' → ' + name(edge.child)] : [];
             });
-            const summary = scenario.relationships.join(' · ') + (scenario.pathSearchTruncated ? ' · partial search' : '');
+            const summary = scenario.relationships.join(' · ') + (scenario.pathSearchTruncated ? ' · partial search' : '') +
+                (cases.method === 'boundedSample' && scenario.occurrences > 1 ? ` · ${scenario.occurrences} sampled occurrences` : '');
             content.append(record(labels.join(', ') || 'Accepted records only', summary));
         }
     }
