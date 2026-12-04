@@ -1,12 +1,18 @@
 use kinweave::coefficient::kinship;
-use kinweave::edit::{duplicates, merge, validate};
+use kinweave::edit::{duplicates, merge, project};
 use kinweave::gedcom;
-use kinweave::graph::Graph;
 use kinweave::model::{invalid, Error, Mode, Tree, MAX_BYTES};
 use kinweave::scenarios::scenarios;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::io::{self, Read, Write};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Endpoints {
+    left: String,
+    right: String,
+}
 
 #[derive(Deserialize)]
 #[serde(
@@ -25,6 +31,12 @@ enum Request {
         tree: Tree,
         left: String,
         right: String,
+        #[serde(default)]
+        mode: Mode,
+    },
+    Batch {
+        tree: Tree,
+        pairs: Vec<Endpoints>,
         #[serde(default)]
         mode: Mode,
     },
@@ -78,8 +90,7 @@ fn run() -> Result<Value, Error> {
     })?;
     Ok(match request {
         Request::Inspect { tree, mode } => {
-            validate(&tree)?;
-            json!({ "generations": Graph::new(&tree, mode)?.generations() })
+            json!({ "generations": project(&tree, mode)?.generations() })
         }
         Request::Pair {
             tree,
@@ -87,8 +98,18 @@ fn run() -> Result<Value, Error> {
             right,
             mode,
         } => {
-            validate(&tree)?;
-            json!(Graph::new(&tree, mode)?.pair(&left, &right)?)
+            json!(project(&tree, mode)?.pair(&left, &right)?)
+        }
+        Request::Batch { tree, pairs, mode } => {
+            if pairs.is_empty() || pairs.len() > 32 {
+                return Err(invalid("Batch needs one to 32 pairs"));
+            }
+            let graph = project(&tree, mode)?;
+            let results: Result<Vec<_>, Error> = pairs
+                .iter()
+                .map(|pair| graph.pair(&pair.left, &pair.right))
+                .collect();
+            json!(results?)
         }
         Request::Kinship { tree, left, right } => json!(kinship(&tree, &left, &right)?),
         Request::Scenarios {
