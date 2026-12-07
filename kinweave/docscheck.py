@@ -9,6 +9,22 @@ from kinweave.native import ROOT
 LINK = re.compile(r"\[[^\]]+\]\(([^ )]+)\)")
 
 
+SVG = "{http://www.w3.org/2000/svg}"
+
+
+def graph_signature(svg):
+    """Compare labels and node/edge endpoints without relying on layout coordinates."""
+    labels = tuple(node.text for node in svg.iter(SVG + "text"))
+    groups = []
+    for group in svg.iter(SVG + "g"):
+        kind = group.get("class")
+        if kind in {"node", "edge"}:
+            title = group.findtext(SVG + "title")
+            group_labels = tuple(node.text or "" for node in group.iter(SVG + "text"))
+            groups.append((kind, title or "", group_labels))
+    return labels, sorted(groups)
+
+
 def main():
     errors = []
     diagrams = sorted((ROOT / "docs/diagrams").glob("*.dot"))
@@ -20,8 +36,8 @@ def main():
             errors.append(f"Missing render for {path.name}")
             continue
         old = ET.parse(rendered).getroot()
-        texts = lambda el: [node.text for node in el.findall(".//{http://www.w3.org/2000/svg}text")]
-        if current.tag != old.tag or not texts(current) or texts(current) != texts(old):
+        expected = graph_signature(current)
+        if current.tag != old.tag or not expected[0] or expected != graph_signature(old):
             errors.append(f"Stale diagram {path.name}")
     if len(diagrams) < 12:
         errors.append("Fewer than twelve rendered diagrams")
