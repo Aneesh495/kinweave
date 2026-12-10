@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 
 from kinweave.native import ROOT
 
@@ -19,11 +20,12 @@ def fingerprint(path):
 
 
 def write(path, value):
-    temporary = path.with_name(path.name + ".partial")
-    with temporary.open("w") as stream:
-        json.dump(value, stream, indent=2, sort_keys=True, allow_nan=False)
-        stream.write("\n")
-    temporary.replace(path)
+    with tempfile.TemporaryDirectory(prefix=".kinweave-json-", dir=path.parent) as staging:
+        temporary = Path(staging) / path.name
+        with temporary.open("w") as stream:
+            json.dump(value, stream, indent=2, sort_keys=True, allow_nan=False)
+            stream.write("\n")
+        temporary.replace(path)
 
 
 def git(*args, root=ROOT):
