@@ -33,4 +33,7 @@ def call(request, *, executable=None):
         if result.returncode == 2 and isinstance(value, dict) and isinstance(value.get("error"), str):
             raise NativeError(value["error"])
         raise NativeError("Native engine stopped while processing the request")
+    # Native operations return a record or a list of records, never a scalar.
+    if not isinstance(value, (dict, list)):
+        raise NativeError("Native engine returned an invalid response")
     return value
