@@ -2,8 +2,10 @@
 
 from http.client import HTTPConnection
 import json
+from subprocess import CompletedProcess
 from threading import Thread
 import unittest
+from unittest.mock import patch
 
 from kinweave.server import LocalHandler, LocalServer
 
@@ -55,6 +57,25 @@ class LocalServiceTest(unittest.TestCase):
         status, _, body = self.post({"op": "other", "payload": "Synthetic secret"}, route="/api/native")
         self.assertEqual(status, 422)
         self.assertNotIn(b"Synthetic secret", body)
+
+
+    def test_native_json_primitives_are_not_successful_results(self):
+        for reply in (b"null", b"42", b'"not a result"', b"false"):
+            with self.subTest(reply=reply), patch(
+                "kinweave.native.subprocess.run", return_value=CompletedProcess([], 0, reply)
+            ):
+                status, _, body = self.post({"op": "inspect"}, route="/api/native")
+                self.assertEqual(status, 422)
+                self.assertEqual(json.loads(body), {"error": "Native engine returned an invalid response"})
+
+    def test_native_structured_results_are_forwarded(self):
+        for reply in (b'{"generations":[]}', b"[]"):
+            with self.subTest(reply=reply), patch(
+                "kinweave.native.subprocess.run", return_value=CompletedProcess([], 0, reply)
+            ):
+                status, _, body = self.post({"op": "inspect"}, route="/api/native")
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), json.loads(reply))
 
 
 class Connection(HTTPConnection):
