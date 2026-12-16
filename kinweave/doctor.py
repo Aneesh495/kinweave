@@ -6,6 +6,7 @@ import os
 import platform
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 
 from kinweave.native import ROOT
@@ -15,7 +16,16 @@ HOST_LIMIT = 400_000_000_000
 
 
 def directory_usage(path):
-    return sum(file.stat().st_size for file in path.rglob("*") if file.is_file() and not file.is_symlink())
+    size = 0
+    for file in path.rglob("*"):
+        try:
+            entry = file.lstat()
+        except FileNotFoundError:
+            # A staging file may disappear between listing and accounting.
+            continue
+        if stat.S_ISREG(entry.st_mode):
+            size += entry.st_size
+    return size
 
 
 def resources(path=ROOT):
