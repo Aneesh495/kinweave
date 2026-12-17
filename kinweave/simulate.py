@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter, defaultdict
+from contextlib import ExitStack
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import combinations
@@ -184,29 +185,41 @@ def generate(directory: Path, *, profile: str, seed: int = SEED):
     count = FULL_FAMILIES if profile == "full" else QUICK_FAMILIES
     report = Counter()
     temporary = [directory / (name + ".partial") for name in names]
-    with temporary[0].open("x") as output, temporary[1].open("x") as families:
-        for index in range(count):
-            rng = random.Random(seed + 87613 * index)
-            condition = CONDITIONS[index % len(CONDITIONS)]
-            pedigree = family(rng, condition)
-            pairs = choose_pairs(pedigree, rng)
-            inheritance = genomes(pedigree.parents, random.Random(seed ^ (91753 * index + 9)))
-            family_id = f"synthetic-{seed}-{index}"
-            cohort = split(family_id, seed)
-            families.write(json.dumps(dict(id=family_id, split=cohort, condition=condition,
-                                           parents=pedigree.parents, social=pedigree.social), separators=(",", ":")) + "\n")
-            for rank, (label, a, b, _) in enumerate(pairs):
-                answers, weak, gap = observed(pedigree, a, b, rng)
-                visibility = rng.random() < .65
-                ibd = summarize(inheritance[a], inheritance[b]) if visibility else None
-                record = dict(id=f"{family_id}.{rank}", family=family_id, split=cohort, classId=label,
-                              condition=condition, pair=[a, b], answers=answers, weak=weak, gap=gap,
-                              transmission=None if ibd is None else [ibd.total_cm, ibd.longest_cm, ibd.count],
-                              source="kinweave-synthetic-v1", truthLevel="pedigree", eligibleLiving=pedigree.living[a] and pedigree.living[b])
-                output.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
-                report[cohort] += 1
-    for path, name in zip(temporary, names):
-        path.replace(directory / name)
+    owned = []
+    try:
+        # Exclusive opens are intentional: an interrupted or concurrent writer
+        # may own either path. Clean up only files opened by this call.
+        with ExitStack() as files:
+            output = files.enter_context(temporary[0].open("x"))
+            owned.append(temporary[0])
+            families = files.enter_context(temporary[1].open("x"))
+            owned.append(temporary[1])
+            for index in range(count):
+                rng = random.Random(seed + 87613 * index)
+                condition = CONDITIONS[index % len(CONDITIONS)]
+                pedigree = family(rng, condition)
+                pairs = choose_pairs(pedigree, rng)
+                inheritance = genomes(pedigree.parents, random.Random(seed ^ (91753 * index + 9)))
+                family_id = f"synthetic-{seed}-{index}"
+                cohort = split(family_id, seed)
+                families.write(json.dumps(dict(id=family_id, split=cohort, condition=condition,
+                                               parents=pedigree.parents, social=pedigree.social), separators=(",", ":")) + "\n")
+                for rank, (label, a, b, _) in enumerate(pairs):
+                    answers, weak, gap = observed(pedigree, a, b, rng)
+                    visibility = rng.random() < .65
+                    ibd = summarize(inheritance[a], inheritance[b]) if visibility else None
+                    record = dict(id=f"{family_id}.{rank}", family=family_id, split=cohort, classId=label,
+                                  condition=condition, pair=[a, b], answers=answers, weak=weak, gap=gap,
+                                  transmission=None if ibd is None else [ibd.total_cm, ibd.longest_cm, ibd.count],
+                                  source="kinweave-synthetic-v1", truthLevel="pedigree", eligibleLiving=pedigree.living[a] and pedigree.living[b])
+                    output.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
+                    report[cohort] += 1
+        for path, name in zip(temporary, names):
+            path.replace(directory / name)
+            owned.remove(path)
+    finally:
+        for path in owned:
+            path.unlink(missing_ok=True)
     return {"families": count, "pairs": sum(report.values()), "splitCounts": dict(report), "seed": seed}
 
 
