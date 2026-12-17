@@ -1,8 +1,11 @@
 import random
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from kinweave.inheritance import genomes, segment_spans, summarize, transmit
-from kinweave.simulate import CONDITIONS, choose_pairs, family, split
+from kinweave.simulate import CONDITIONS, choose_pairs, family, generate, split
 
 
 class SimulationTest(unittest.TestCase):
@@ -29,6 +32,28 @@ class SimulationTest(unittest.TestCase):
             counts[len(a & b)] += 1
         for count, probability in zip(counts, (.25, .5, .25)):
             self.assertAlmostEqual(count / 2400, probability, delta=.035)
+
+    def test_failed_simulation_can_retry_in_the_same_directory(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            with patch("kinweave.simulate.family", side_effect=OSError("simulated write failure")):
+                with self.assertRaisesRegex(OSError, "simulated write failure"):
+                    generate(directory, profile="quick")
+            self.assertEqual(list(directory.iterdir()), [])
+            with patch("kinweave.simulate.QUICK_FAMILIES", 1):
+                result = generate(directory, profile="quick")
+            self.assertEqual(result["pairs"], 80)
+            self.assertEqual({p.name for p in directory.iterdir()}, {"pairs.jsonl", "families.jsonl"})
+
+    def test_existing_partial_from_another_writer_is_not_removed(self):
+        with TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            other = directory / "families.jsonl.partial"
+            other.write_text("existing work\n")
+            with self.assertRaises(FileExistsError):
+                generate(directory, profile="quick")
+            self.assertEqual(other.read_text(), "existing work\n")
+            self.assertFalse((directory / "pairs.jsonl.partial").exists())
 
     def test_component_profiles_have_eighty_distinct_pairs(self):
         for index, condition in enumerate(CONDITIONS):
