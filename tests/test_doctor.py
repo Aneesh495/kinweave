@@ -1,9 +1,10 @@
 import pathlib
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from kinweave.doctor import directory_usage
+from kinweave.doctor import directory_usage, version
 
 
 class DirectoryUsageTests(unittest.TestCase):
@@ -38,6 +39,26 @@ class DirectoryUsageTests(unittest.TestCase):
                 path_type, "lstat", lstat_after_listing
             ):
                 self.assertEqual(directory_usage(root), 3)
+
+
+class VersionProbeTests(unittest.TestCase):
+    @patch("kinweave.doctor.shutil.which", return_value="/tools/cargo")
+    def test_slow_tool_probe_is_bounded_and_reported_as_unavailable(self, _):
+        with patch("kinweave.doctor.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired(["cargo", "--version"], 5)) as probe:
+            self.assertIsNone(version("cargo", "--version"))
+        self.assertEqual(probe.call_args.kwargs["timeout"], 5)
+
+    @patch("kinweave.doctor.shutil.which", return_value="/tools/cargo")
+    def test_removed_tool_does_not_abort_diagnostics(self, _):
+        with patch("kinweave.doctor.subprocess.run", side_effect=FileNotFoundError):
+            self.assertIsNone(version("cargo", "--version"))
+
+    @patch("kinweave.doctor.shutil.which", return_value="/tools/cargo")
+    def test_successful_tool_probe_keeps_version(self, _):
+        output = subprocess.CompletedProcess(["cargo", "--version"], 0, "cargo 1.88\n")
+        with patch("kinweave.doctor.subprocess.run", return_value=output):
+            self.assertEqual(version("cargo", "--version"), "cargo 1.88")
 
 
 if __name__ == "__main__":
