@@ -50,7 +50,14 @@ def version(name, *args):
     binary = shutil.which(name)
     if not binary:
         return None
-    result = subprocess.run([binary, *args], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    try:
+        result = subprocess.run(
+            [binary, *args], text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, check=False, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        # Tooling may disappear after discovery or hang while initializing.
+        return None
     return result.stdout.strip().split("\n")[0] if result.returncode == 0 else None
 
 
