@@ -199,6 +199,10 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
+    if not args.directory.is_dir():
+        parser.exit(2, f"learn: run directory not found: {args.directory}\n")
+    if not (args.directory / "pairs.jsonl").is_file():
+        parser.exit(2, f"learn: {args.directory} has no pairs.jsonl; run kinweave.simulate first\n")
     print(json.dumps(train(args.directory, resume=args.resume), indent=2))
 
 
