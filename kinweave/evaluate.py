@@ -263,6 +263,9 @@ def main():
         parser.exit(2, f"evaluate: run directory not found: {args.directory}\n")
     if not (args.directory / "pairs.jsonl").is_file():
         parser.exit(2, f"evaluate: {args.directory} has no pairs.jsonl; run kinweave.simulate first\n")
+    models = args.directory / "models"
+    if any(not (models / f"{variant}-{seed}.json").is_file() for variant in VARIANTS for seed in SEEDS):
+        parser.exit(2, f"evaluate: {args.directory} has no complete set of trained models; run kinweave.learn first\n")
     print(json.dumps(evaluate(args.directory), indent=2))
 
 
