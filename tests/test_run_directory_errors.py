@@ -52,3 +52,29 @@ class RunDirectoryErrorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UntrainedRunErrorTests(unittest.TestCase):
+    def test_evaluate_before_learn_is_reported_without_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "run"
+            simulated = run("simulate", run_dir)
+            self.assertEqual(simulated.returncode, 0, simulated.stderr)
+            result = run("evaluate", run_dir)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertEqual(
+                result.stderr.strip(),
+                f"evaluate: {run_dir} has no complete set of trained models; run kinweave.learn first",
+            )
+            self.assertNotIn("Traceback", result.stderr)
+
+    def test_evaluate_with_a_missing_model_file_is_reported_without_traceback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "run"
+            self.assertEqual(run("simulate", run_dir).returncode, 0)
+            self.assertEqual(run("learn", run_dir).returncode, 0)
+            (run_dir / "models" / "records-11.json").unlink()
+            result = run("evaluate", run_dir)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertIn("run kinweave.learn first", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
