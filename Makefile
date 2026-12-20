@@ -20,6 +20,7 @@ build:
 	npm run build
 
 test: build
+	node --test tests/api-response.test.mjs
 	cargo test --locked
 	$(PYTHON) -m unittest discover -s tests -p 'test_*.py'
 
