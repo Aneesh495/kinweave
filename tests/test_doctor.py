@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from kinweave.doctor import directory_usage, version
+from kinweave.doctor import PROJECT_LIMIT, directory_usage, enforce, version
 
 
 class DirectoryUsageTests(unittest.TestCase):
@@ -39,6 +39,23 @@ class DirectoryUsageTests(unittest.TestCase):
                 path_type, "lstat", lstat_after_listing
             ):
                 self.assertEqual(directory_usage(root), 3)
+
+
+class WorkloadBudgetTests(unittest.TestCase):
+    def test_negative_or_noninteger_workload_is_rejected_before_probing(self):
+        for value in (-1, 1.5, float("nan"), True):
+            with self.subTest(value=value), patch("kinweave.doctor.resources") as resources:
+                with self.assertRaisesRegex(ValueError, "nonnegative integer"):
+                    enforce(value)
+                resources.assert_not_called()
+
+    @patch("kinweave.doctor.platform.system", return_value="Linux")
+    def test_zero_and_exact_project_budget_remain_valid(self, _):
+        payload = {"projectBytes": PROJECT_LIMIT - 10, "freeBytes": 1_000_000_000}
+        for value in (0, 10):
+            self.assertIs(enforce(value, payload), payload)
+        with self.assertRaisesRegex(RuntimeError, "Project storage budget exceeded"):
+            enforce(11, payload)
 
 
 class VersionProbeTests(unittest.TestCase):

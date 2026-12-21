@@ -36,6 +36,8 @@ def resources(path=ROOT):
 
 
 def enforce(anticipated=0, payload=None):
+    if type(anticipated) is not int or anticipated < 0:
+        raise ValueError("Anticipated storage must be a nonnegative integer number of bytes")
     measured = payload or resources()
     if measured["projectBytes"] + anticipated > PROJECT_LIMIT:
         raise RuntimeError("Project storage budget exceeded")
