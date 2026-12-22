@@ -15,5 +15,8 @@ export async function request<T>(kind: 'native' | 'assessment', value: object, s
         const message = data && typeof data === 'object' && 'error' in data ? data.error : null;
         throw new Error(typeof message === 'string' ? message : fallback);
     }
+    if (data === null || typeof data !== 'object') {
+        throw new Error('Local engine returned an invalid response');
+    }
     return data as T;
 }
