@@ -24,3 +24,14 @@ test('successful JSON responses and response-read aborts keep their meaning', as
     fetch.mock.mockImplementation(async () => ({ json: async () => { throw aborted; } }));
     await assert.rejects(request('native', {}), error => error === aborted);
 });
+
+test('successful JSON scalars are not usable engine results', async t => {
+    const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json(null));
+    for (const value of [null, false, 10, 'not an engine result']) {
+        fetch.mock.mockImplementation(async () => Response.json(value));
+        await assert.rejects(request('native', {}), { message: 'Local engine returned an invalid response' });
+    }
+    // The native duplicate-record endpoint legitimately returns an array.
+    fetch.mock.mockImplementation(async () => Response.json([]));
+    assert.deepEqual(await request('native', {}), []);
+});
