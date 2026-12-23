@@ -50,6 +50,8 @@ def index(directory, *, excluded=None):
             key = path.relative_to(directory).as_posix()
             if key not in excluded:
                 result[key] = {"bytes": path.stat().st_size, "sha256": fingerprint(path)}
+        elif not path.is_dir():
+            raise ValueError("Evidence must contain only regular files and directories")
     return result
 
 

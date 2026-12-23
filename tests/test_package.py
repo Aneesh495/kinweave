@@ -49,3 +49,15 @@ class PackageTests(unittest.TestCase):
         second = self.build()
         self.assertEqual(first, second)
         self.assertEqual(self.archive.read_bytes(), prior)
+
+class EvidenceIndexTests(unittest.TestCase):
+    def test_index_rejects_nonregular_file(self):
+        import os
+        from kinweave.evidence_format import index
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "ordinary.json").write_text("{}")
+            self.assertIn("ordinary.json", index(root))
+            os.mkfifo(root / "unexpected")
+            with self.assertRaisesRegex(ValueError, "regular"):
+                index(root)
