@@ -30,7 +30,13 @@ def build_package(directory):
         for banned in (".agent-local/", "evidence/runs/", "node_modules/", "target/"):
             if any(f"/{banned}" in path for path in paths):
                 raise RuntimeError("Release contains untracked or private material")
-        temporary.replace(archive)
+        # Never silently replace an existing candidate with different bytes.
+        # Link atomically to claim the final name, including concurrent builds.
+        try:
+            os.link(temporary, archive)
+        except FileExistsError:
+            if archive.is_symlink() or not archive.is_file() or fingerprint(archive) != fingerprint(temporary):
+                raise RuntimeError(f"Refusing to overwrite a different existing archive: {archive}")
     result = {"archive": archive.name, "sha256": fingerprint(archive), "bytes": archive.stat().st_size,
               "commit": commit, "label": "source preview"}
     write(directory / "RELEASE.json", result)
