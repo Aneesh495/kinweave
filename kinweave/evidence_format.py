@@ -3,6 +3,8 @@
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
+import stat
 from pathlib import Path
 import subprocess
 import tempfile
@@ -15,7 +17,15 @@ def clock():
 
 
 def fingerprint(path):
-    with path.open("rb") as stream:
+    before = path.lstat()
+    if not stat.S_ISREG(before.st_mode):
+        raise ValueError("Evidence fingerprint requires a regular file")
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags)
+    with os.fdopen(fd, "rb") as stream:
+        opened = os.fstat(stream.fileno())
+        if not stat.S_ISREG(opened.st_mode) or (opened.st_dev, opened.st_ino) != (before.st_dev, before.st_ino):
+            raise ValueError("Evidence file changed before hashing")
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
