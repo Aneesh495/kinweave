@@ -1,6 +1,7 @@
 """Gene dropping on illustrative chromosomes with a uniform crossover process."""
 
 from dataclasses import dataclass
+from math import isfinite
 from random import Random
 
 # Approximate teaching lengths, in Morgans. No genetic map is used.
@@ -18,7 +19,27 @@ class Summary:
     count: int
 
 
+def validate_length(length: float) -> None:
+    if not isfinite(length) or length <= 0:
+        raise ValueError("Chromosome length must be finite and positive")
+
+
+def validate_chromosome(chromosome: Chromosome, length: float) -> None:
+    validate_length(length)
+    if len(chromosome) != 2:
+        raise ValueError("Chromosome must contain two haplotypes")
+    for hap in chromosome:
+        if not hap or hap[0][0] != 0:
+            raise ValueError("Haplotype must begin at coordinate zero")
+        previous = -1.
+        for coordinate, _ in hap:
+            if not isfinite(coordinate) or not previous < coordinate < length:
+                raise ValueError("Haplotype coordinates must be finite and strictly ordered")
+            previous = coordinate
+
+
 def meiosis(chromosome: Chromosome, length: float, rng: Random) -> Mosaic:
+    validate_length(length)
     crossovers = []
     switch = rng.expovariate(1)
     while switch < length:
@@ -28,6 +49,9 @@ def meiosis(chromosome: Chromosome, length: float, rng: Random) -> Mosaic:
 
 
 def transmit(chromosome: Chromosome, length: float, chosen: int, crossovers: list[float]) -> Mosaic:
+    validate_chromosome(chromosome, length)
+    if type(chosen) is not int or chosen not in (0, 1):
+        raise ValueError("Initial haplotype must be 0 or 1")
     result = []
     offsets = [0, 0]
     start = 0.
@@ -52,6 +76,9 @@ def transmit(chromosome: Chromosome, length: float, chosen: int, crossovers: lis
 
 
 def genomes(parents: list[tuple[int, ...]], rng: Random, lengths=LENGTHS) -> list[Genome]:
+    lengths = tuple(lengths)
+    for length in lengths:
+        validate_length(length)
     if any(len(source) > 2 or any(not 0 <= p < i for p in source) for i, source in enumerate(parents)):
         raise ValueError("Parents must precede children")
     population = []
@@ -66,6 +93,8 @@ def genomes(parents: list[tuple[int, ...]], rng: Random, lengths=LENGTHS) -> lis
 
 
 def segment_spans(a: Chromosome, b: Chromosome, length: float):
+    validate_chromosome(a, length)
+    validate_chromosome(b, length)
     haps = (*a, *b)
     positions = [0, 0, 0, 0]
     start = 0.
