@@ -26,3 +26,16 @@ class InheritanceBoundaryTests(unittest.TestCase):
     def test_iterable_lengths_are_validated_and_reused_for_each_person(self):
         result=genomes([(),()],Random(1),(x for x in (1.,2.)))
         self.assertEqual([len(g) for g in result],[2,2])
+
+    def test_parent_indices_are_distinct_integers_before_sampling(self):
+        for parents in ([(), (False,)], [(), (0.0,)], [(), (0,0)],
+                        [(), (1,)], [(), (-1,)]):
+            rng = Random(1)
+            before = rng.getstate()
+            with self.assertRaises(ValueError):
+                genomes(parents, rng, [1.])
+            self.assertEqual(rng.getstate(), before)
+        population = genomes([(), (), (0,1)], Random(1), [1.])
+        self.assertEqual(len(population), 3)
+        self.assertEqual({population[2][0][0][0][1] // 2,
+                          population[2][0][1][0][1] // 2}, {0,1})

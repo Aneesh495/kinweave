@@ -79,8 +79,9 @@ def genomes(parents: list[tuple[int, ...]], rng: Random, lengths=LENGTHS) -> lis
     lengths = tuple(lengths)
     for length in lengths:
         validate_length(length)
-    if any(len(source) > 2 or any(not 0 <= p < i for p in source) for i, source in enumerate(parents)):
-        raise ValueError("Parents must precede children")
+    if any(len(source) > 2 or any(type(p) is not int or not 0 <= p < i for p in source)
+           or len(set(source)) != len(source) for i, source in enumerate(parents)):
+        raise ValueError("Distinct integer parent IDs must precede children")
     population = []
     for person, sources in enumerate(parents):
         tracks = []
