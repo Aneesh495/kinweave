@@ -19,19 +19,22 @@ pub fn disjoint_length_polynomial(
     first: usize,
     second: usize,
 ) -> Option<LengthPolynomial> {
-    if edges.len() > 24
-        || first == 0
-        || second == 0
-        || first == second
-        || first >= edges.len()
-        || second >= edges.len()
-        || edges.iter().enumerate().any(|(head, row)| {
-            row.iter().any(|&next| next >= head) || row.windows(2).any(|pair| pair[0] >= pair[1])
-        })
-    {
+    if !valid_domain(edges, first, second) {
         return None;
     }
     Some(count(edges, first, second, &mut Memo::new()))
+}
+
+fn valid_domain(edges: &[Vec<usize>], first: usize, second: usize) -> bool {
+    edges.len() <= 24
+        && first != 0
+        && second != 0
+        && first != second
+        && first < edges.len()
+        && second < edges.len()
+        && edges.iter().enumerate().all(|(head, row)| {
+            row.iter().all(|&next| next < head) && row.windows(2).all(|pair| pair[0] < pair[1])
+        })
 }
 
 fn count(edges: &[Vec<usize>], a: usize, b: usize, memo: &mut Memo) -> LengthPolynomial {
@@ -67,4 +70,109 @@ fn count(edges: &[Vec<usize>], a: usize, b: usize, memo: &mut Memo) -> LengthPol
     }
     memo.insert((a, b), result.clone());
     result
+}
+
+/// Interleaved ordinal in a single bivariate coefficient. Each move is the
+/// next artificial label of whichever current head is larger.
+pub fn conditioned_unrank(
+    edges: &[Vec<usize>],
+    a: usize,
+    b: usize,
+    first_len: usize,
+    second_len: usize,
+    mut ordinal: u64,
+) -> Option<Vec<usize>> {
+    if !valid_domain(edges, a, b) {
+        return None;
+    }
+    let mut memo = Memo::new();
+    let total = count(edges, a, b, &mut memo);
+    if ordinal >= *total.get(&(first_len, second_len))? {
+        return None;
+    }
+    let (mut a, mut b, mut i, mut j) = (a, b, first_len, second_len);
+    let mut out = Vec::new();
+    while a != 0 || b != 0 {
+        let advance = a > b;
+        let (head, other) = if advance { (a, b) } else { (b, a) };
+        let (ni, nj) = if advance {
+            (i.checked_sub(1)?, j)
+        } else {
+            (i, j.checked_sub(1)?)
+        };
+        let mut chosen = None;
+        for &next in &edges[head] {
+            if next == other && other != 0 {
+                continue;
+            }
+            let (na, nb) = if advance { (next, b) } else { (a, next) };
+            let mass = count(edges, na, nb, &mut memo)
+                .get(&(ni, nj))
+                .copied()
+                .unwrap_or(0);
+            if ordinal < mass {
+                chosen = Some((na, nb, next));
+                break;
+            }
+            ordinal -= mass;
+        }
+        let (na, nb, next) = chosen?;
+        out.push(next);
+        (a, b, i, j) = (na, nb, ni, nj);
+    }
+    (i == 0 && j == 0 && ordinal == 0).then_some(out)
+}
+
+pub fn conditioned_rank(
+    edges: &[Vec<usize>],
+    a: usize,
+    b: usize,
+    first_len: usize,
+    second_len: usize,
+    moves: &[usize],
+) -> Option<u64> {
+    if !valid_domain(edges, a, b) || moves.len() != first_len.checked_add(second_len)? {
+        return None;
+    }
+    let mut memo = Memo::new();
+    let total = count(edges, a, b, &mut memo);
+    let population = *total.get(&(first_len, second_len))?;
+    let (mut a, mut b, mut i, mut j) = (a, b, first_len, second_len);
+    let mut ordinal = 0;
+    for &requested in moves {
+        if a == 0 && b == 0 {
+            return None;
+        }
+        let advance = a > b;
+        let (head, other) = if advance { (a, b) } else { (b, a) };
+        let (ni, nj) = if advance {
+            (i.checked_sub(1)?, j)
+        } else {
+            (i, j.checked_sub(1)?)
+        };
+        let mut chosen = None;
+        for &next in &edges[head] {
+            if next == other && other != 0 {
+                continue;
+            }
+            let (na, nb) = if advance { (next, b) } else { (a, next) };
+            let mass = count(edges, na, nb, &mut memo)
+                .get(&(ni, nj))
+                .copied()
+                .unwrap_or(0);
+            if next < requested {
+                ordinal += mass;
+            } else if next == requested {
+                if mass != 0 {
+                    chosen = Some((na, nb));
+                }
+                break;
+            } else {
+                break;
+            }
+        }
+        let (na, nb) = chosen?;
+        (a, b, i, j) = (na, nb, ni, nj);
+    }
+    (a == 0 && b == 0 && i == 0 && j == 0 && ordinal < population).then_some(ordinal)
 }
