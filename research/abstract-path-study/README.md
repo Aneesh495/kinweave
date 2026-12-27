@@ -27,3 +27,26 @@ of the two paths. Native regression command:
 This is a scoped first milestone, not a relationship or external routing
 tool. Subsequent milestones may add exact conditioned ordinal arithmetic,
 independent bounded-table replay, and standalone local source packaging.
+
+
+## Conditioned ordinal arithmetic
+
+An ordinal fixes the two ordered path lengths. At each step the larger
+current head determines which path advances. The successive target labels
+form an interleaved word; lexicographic ordering of this word is the
+canonical order, not an ordering of two independently concatenated paths.
+The suffix length polynomial supplies the mass in each possible next-label
+block. Unrank subtracts earlier blocks; rank adds the same masses and
+rejects impossible labels, lengths, absent populations and extra moves.
+A shared memo is retained within each query.
+
+The independent literal oracle sorts enumerated disjoint path pairs by
+their interleaved words. It checks 3,594 literal rank/unrank inverses and
+3,450 one-past-end rejections. In the complete 24-label case, all 253
+length cells match the multinomial distribution
+C(21,a) C(21-a,b), for edge lengths (a+1,b+1). The (8,8) class alone
+contains 399,072,960 ordered pairs; endpoint and midpoint ordinal
+round-trips are checked.
+
+The isolated arithmetic is not an operational route planner, a graph
+query over real records, or a production relationship/inference API.
