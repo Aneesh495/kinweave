@@ -54,7 +54,11 @@ fn count(edges: &[Vec<usize>], a: usize, b: usize, memo: &mut Memo) -> LengthPol
                 count(edges, a, next, memo)
             };
             for ((i, j), mass) in tails {
-                let lengths = if advance_first { (i + 1, j) } else { (i, j + 1) };
+                let lengths = if advance_first {
+                    (i + 1, j)
+                } else {
+                    (i, j + 1)
+                };
                 // A descending path is identified by a subset of at most
                 // 23 labels; the pair count is below 2^46 at this cap.
                 *result.entry(lengths).or_default() += mass;
