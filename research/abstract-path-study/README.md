@@ -24,9 +24,7 @@ of the two paths. Native regression command:
 
     cargo test --locked --test abstract_disjoint_path_study
 
-This is a scoped first milestone, not a relationship or external routing
-tool. Subsequent milestones may add exact conditioned ordinal arithmetic,
-independent bounded-table replay, and standalone local source packaging.
+This is a bounded mathematical study, not a relationship or external routing tool.
 
 
 ## Conditioned ordinal arithmetic
@@ -50,3 +48,33 @@ round-trips are checked.
 
 The isolated arithmetic is not an operational route planner, a graph
 query over real records, or a production relationship/inference API.
+
+
+## Offline source kit and executable
+
+Only built-in complete descending artificial label sets (3..24 labels) are
+available through the command: there is no input for an external graph,
+personal record, or operational path. Compile without dependencies:
+
+    rustc --edition=2021 research/abstract-path-study/main.rs -o /tmp/abstract-path-study
+    /tmp/abstract-path-study counts 24
+    /tmp/abstract-path-study unrank 24 8 8 199536480
+    /tmp/abstract-path-study benchmark 12
+
+The `counts N` command prints the total and every nonzero ordered length
+coefficient. `unrank N I J R` prints a canonical interleaved word; pass its
+labels to `rank N I J MOVES` to recover the zero-based ordinal. Invalid
+dimensions, absent ordinals and malformed words return status 2 without
+partial output.
+
+Build a deterministic source-only archive:
+
+    python3 research/abstract-path-study/package.py /tmp/abstract-path-study.tar.gz
+
+It preserves exact source bytes, the repository MIT license, normalized metadata and SHA-256 manifest.
+The standalone installation test extracts into a fresh directory, verifies
+every manifest member, reproduces identical archive bytes, compiles the
+native mathematical oracle and CLI from that directory, and checks valid
+and rejected artificial commands. No application runtime is included.
+
+The benchmark is explicitly restricted to complete artificial sets through 12 labels. It independently enumerates the three possible assignments of each unused label and compares every polynomial coefficient against the recurrence. It prints measured native and literal enumeration times, without claiming a portable speed ratio. At 12 labels this checks 19,683 assignments and 55 distinct cells. The ordinary quick campaign retains its original tests; a named hosted verification also exercises the fresh-extraction source kit directly.

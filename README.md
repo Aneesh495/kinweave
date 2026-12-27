@@ -19,3 +19,7 @@ Run `make pedigree` for a noninteractive walkthrough, `make test` for native and
 [Architecture and diagrams](docs/ARCHITECTURE.md) · [Schema and GEDCOM support](docs/CONTRACTS.md) · [Research studies](docs/THESIS.md) · [Measured results](docs/RESULTS.md) · [Build status](docs/BUILD_STATUS.md)
 
 The evidence panel uses synthetic assumptions. The weights have no validated interpretation for real cousin-degree identification. [Data and limitations](docs/DATA.md)
+
+## Separate mathematical study
+
+[Descending abstract path pairs](research/abstract-path-study/README.md) is an isolated Rust combinatorics experiment on built-in artificial integer labels, with no application-record adapter or real data. It includes exact ordered length populations, conditioned ordinal arithmetic, an independent literal benchmark and a reproducible offline source kit.
