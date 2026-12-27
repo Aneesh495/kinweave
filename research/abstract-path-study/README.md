@@ -78,3 +78,9 @@ native mathematical oracle and CLI from that directory, and checks valid
 and rejected artificial commands. No application runtime is included.
 
 The benchmark is explicitly restricted to complete artificial sets through 12 labels. It independently enumerates the three possible assignments of each unused label and compares every polynomial coefficient against the recurrence. It prints measured native and literal enumeration times, without claiming a portable speed ratio. At 12 labels this checks 19,683 assignments and 55 distinct cells. The ordinary quick campaign retains its original tests; a named hosted verification also exercises the fresh-extraction source kit directly.
+
+## Independent closed-form ordinal certificate
+
+For complete artificial descending labels with two positive heads a>b, choose the second path's j-1 internal labels from the b-1 labels below its head. Choose the first path's i-1 internal labels from the remaining a-2-(j-1) labels strictly below its head (excluding the second head). Thus the coefficient is the product of two binomial coefficients, independent of the memoized recurrence. A zero head permits only a zero remaining length; a single positive head has the ordinary subset count. This also handles swapping the ordered heads.
+
+The command `certify N I J R MOVES` checks a claimed ordinal R by summing independently computed earlier blocks and rejecting an invalid or altered word or ordinal; its receipt contains the complete population and rank. No arbitrary graph-file input exists. The native tests compare 26,389 small suffix length cells (both orders) with the recurrence, all 253 cells in the largest complete fixture, every one of 364 small complete-fixture words and four large ordinals. Relocated verification compiles both independent Rust test files and rejects changed claims.

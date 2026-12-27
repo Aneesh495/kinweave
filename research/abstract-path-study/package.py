@@ -13,9 +13,11 @@ MEMBERS = (
     "LICENSE",
     "research/abstract-path-study/README.md",
     "research/abstract-path-study/disjoint.rs",
+    "research/abstract-path-study/closed_form.rs",
     "research/abstract-path-study/main.rs",
     "research/abstract-path-study/package.py",
     "tests/abstract_disjoint_path_study.rs",
+    "tests/abstract_path_certificate.rs",
     "tests/test_abstract_path_study_package.py",
 )
 
