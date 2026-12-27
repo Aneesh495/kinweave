@@ -94,8 +94,6 @@ pub fn verify_complete_ordinal(
             return None;
         }
     }
-    (a == 0 && b == 0 && i == 0 && j == 0 && rank == claimed).then_some(OrdinalCertificate {
-        population,
-        rank,
-    })
+    (a == 0 && b == 0 && i == 0 && j == 0 && rank == claimed)
+        .then_some(OrdinalCertificate { population, rank })
 }
