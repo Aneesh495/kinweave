@@ -42,6 +42,16 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --locked --all-targets -- -D warnings
+      - name: Verify named abstract path source kit and CLI
+        run: |
+          python3 -m unittest discover -s tests -p test_abstract_path_study_package.py -v
+          python3 research/abstract-path-study/package.py "$RUNNER_TEMP/abstract-path-study.tar.gz"
+      - name: Preserve standalone mathematical source kit
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: kinweave-abstract-path-study-source
+          path: ${{ runner.temp }}/abstract-path-study.tar.gz
+          if-no-files-found: error
       - name: Run diagnostic campaign
         run: make acceptance PROFILE=quick RUN_ID=ci-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Preserve diagnostic evidence
