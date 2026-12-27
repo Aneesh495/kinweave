@@ -1,8 +1,10 @@
 //! Offline executable for built-in artificial complete descending labels.
 //! It has no real record, graph-file, network or production API adapter.
 
+mod closed_form;
 mod disjoint;
 
+use closed_form::verify_complete_ordinal;
 use disjoint::{conditioned_rank, conditioned_unrank, disjoint_length_polynomial};
 use std::collections::BTreeMap;
 use std::fmt::Write;
@@ -20,7 +22,7 @@ fn complete(labels: usize) -> Result<Vec<Vec<usize>>, &'static str> {
 }
 
 fn run(args: &[String]) -> Result<String, &'static str> {
-    let operation = args.first().ok_or("Expected counts, rank, unrank or benchmark")?;
+    let operation = args.first().ok_or("Expected counts, rank, unrank, certify or benchmark")?;
     let labels = number(args.get(1).ok_or("Expected artificial label count")?)?;
     let edges = complete(labels)?;
     let (a, b) = (labels - 1, labels - 2);
@@ -74,6 +76,20 @@ fn run(args: &[String]) -> Result<String, &'static str> {
                 .join(" ");
             Ok(format!("moves={text}\n"))
         }
+        "certify" if args.len() >= 5 => {
+            let (i, j) = (number(&args[2])?, number(&args[3])?);
+            let claimed: u64 = args[4].parse().map_err(|_| "Expected a nonnegative ordinal")?;
+            let moves = args[5..]
+                .iter()
+                .map(|value| number(value))
+                .collect::<Result<Vec<_>, _>>()?;
+            let certificate = verify_complete_ordinal(labels, i, j, &moves, claimed)
+                .ok_or("Independent certificate rejected")?;
+            Ok(format!(
+                "population={}\nrank={}\nverified=true\n",
+                certificate.population, certificate.rank
+            ))
+        }
         "rank" if args.len() >= 4 => {
             let (i, j) = (number(&args[2])?, number(&args[3])?);
             if i.checked_add(j).ok_or("Invalid lengths")? != args.len() - 4 {
@@ -86,7 +102,7 @@ fn run(args: &[String]) -> Result<String, &'static str> {
             let rank = conditioned_rank(&edges, a, b, i, j, &moves).ok_or("Interleaving absent")?;
             Ok(format!("rank={rank}\n"))
         }
-        _ => Err("Expected counts N, unrank N I J R, rank N I J MOVES, or benchmark N <= 12"),
+        _ => Err("Expected counts, unrank, rank, certify or benchmark with valid dimensions"),
     }
 }
 

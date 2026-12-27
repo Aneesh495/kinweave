@@ -15,9 +15,11 @@ EXPECTED = {
     "LICENSE",
     "research/abstract-path-study/README.md",
     "research/abstract-path-study/disjoint.rs",
+    "research/abstract-path-study/closed_form.rs",
     "research/abstract-path-study/main.rs",
     "research/abstract-path-study/package.py",
     "tests/abstract_disjoint_path_study.rs",
+    "tests/abstract_path_certificate.rs",
     "tests/test_abstract_path_study_package.py",
     "source-manifest.json",
 }
@@ -64,6 +66,12 @@ class AbstractPathStudyPackageTests(unittest.TestCase):
             result = run(str(native), "--test-threads=1", cwd=relocated)
             print(result.stdout, flush=True)
             self.assertIn("4 passed", result.stdout)
+            proof = root / "certificate-tests"
+            run(compiler, "--edition=2021", "--test", "-D", "warnings",
+                str(relocated / "tests/abstract_path_certificate.rs"), "-o", str(proof), cwd=relocated)
+            proof_output = run(str(proof), "--test-threads=1", cwd=relocated)
+            print(proof_output.stdout, flush=True)
+            self.assertIn("2 passed", proof_output.stdout)
             cli = root / "abstract-path-study"
             run(compiler, "--edition=2021", "-D", "warnings", str(relocated / STUDY / "main.rs"), "-o", str(cli), cwd=relocated)
             self.assertEqual(run(str(cli), "counts", "5", cwd=relocated).stdout.splitlines()[0], "total=9")
@@ -78,6 +86,12 @@ class AbstractPathStudyPackageTests(unittest.TestCase):
                 self.assertEqual(len(moves), 16)
                 self.assertEqual(run(str(cli), "rank", "24", "8", "8", *moves, cwd=relocated).stdout,
                                  f"rank={ordinal}\n")
+                receipt = run(str(cli), "certify", "24", "8", "8", str(ordinal), *moves, cwd=relocated)
+                self.assertEqual(receipt.stdout, f"population=399072960\nrank={ordinal}\nverified=true\n")
+                altered = run(str(cli), "certify", "24", "8", "8", str(ordinal + 1),
+                              *moves, cwd=relocated, check=False)
+                self.assertEqual(altered.returncode, 2)
+                self.assertEqual(altered.stdout, "")
             bench = run(str(cli), "benchmark", "12", cwd=relocated).stdout
             print(bench, flush=True)
             self.assertIn("labels=12 total=19683 cells=55", bench)
