@@ -148,8 +148,9 @@ fn conditioned_ordinals_match_3594_literal_interleavings() {
                             );
                             checked += 1;
                         }
-                        assert!(conditioned_unrank(&edges, a, b, i, j, words.len() as u64)
-                            .is_none());
+                        assert!(
+                            conditioned_unrank(&edges, a, b, i, j, words.len() as u64).is_none()
+                        );
                         groups_checked += 1;
                     }
                 }
@@ -166,13 +167,15 @@ fn conditioned_ordinals_match_3594_literal_interleavings() {
     assert_eq!(population, 399_072_960);
     for ordinal in [0, 1, population / 2, population - 2, population - 1] {
         let moves = conditioned_unrank(&edges, 23, 22, 8, 8, ordinal).unwrap();
-        assert_eq!(conditioned_rank(&edges, 23, 22, 8, 8, &moves), Some(ordinal));
+        assert_eq!(
+            conditioned_rank(&edges, 23, 22, 8, 8, &moves),
+            Some(ordinal)
+        );
     }
     assert!(conditioned_rank(&edges, 23, 22, 8, 8, &[0; 16]).is_none());
     assert!(conditioned_rank(&edges, 23, 22, 1, 1, &[22, 0]).is_none());
     assert!(conditioned_unrank(&edges, 23, 22, 22, 2, 0).is_none());
 }
-
 
 #[test]
 fn complete_graph_all_253_length_cells_match_multinomial_oracle() {
