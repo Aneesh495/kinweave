@@ -24,6 +24,12 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24.21.0'
+      - name: Allocate a fresh job-scoped Rust toolchain directory
+        run: |
+          # Keep rustup's pinned installation independent of partially
+          # installed toolchains left in the runner's shared home.
+          toolchain_home="$(mktemp -d "${RUNNER_TEMP}/kinweave-rustup.XXXXXX")"
+          echo "RUSTUP_HOME=$toolchain_home" >> "$GITHUB_ENV"
       - name: Install pinned dependencies
         run: |
           sudo apt-get update -q
