@@ -42,6 +42,8 @@ jobs:
         run: |
           cargo fmt --all --check
           cargo clippy --locked --all-targets -- -D warnings
+      - name: Run native library regressions with visible test names
+        run: cargo test --locked --lib
       - name: Verify named abstract path source kit and CLI
         run: |
           python3 -m unittest discover -s tests -p test_abstract_path_study_package.py -v
