@@ -165,6 +165,10 @@ pub fn import(text: &str, trust_proven_single_parent: bool) -> Result<Import, Er
                 "GEDCOM family has more than two partner references",
             ));
         }
+        let unique_partners: BTreeSet<_> = partners.iter().map(|line| line.value).collect();
+        if unique_partners.len() != partners.len() {
+            return Err(invalid("Duplicate GEDCOM partner reference within a family"));
+        }
         let mut children = BTreeSet::new();
         for child in record
             .iter()
