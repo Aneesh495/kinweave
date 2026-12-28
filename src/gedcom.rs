@@ -553,3 +553,17 @@ fn encode_endpoint(value: &str) -> String {
         _ => value.to_owned(),
     }
 }
+
+#[cfg(test)]
+mod family_partner_tests {
+    use super::*;
+
+    #[test]
+    fn repeated_partner_reference_is_not_two_disputed_parents() {
+        let header = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME One\n0 @I2@ INDI\n1 NAME Two\n0 @I3@ INDI\n1 NAME Three\n0 @F1@ FAM\n";
+        let duplicate = format!("{header}1 HUSB @I1@\n1 WIFE @I1@\n1 CHIL @I3@\n0 TRLR\n");
+        assert!(import(&duplicate, false).is_err());
+        let valid = format!("{header}1 HUSB @I1@\n1 WIFE @I2@\n1 CHIL @I3@\n0 TRLR\n");
+        assert_eq!(import(&valid, false).unwrap().tree.links.len(), 2);
+    }
+}
