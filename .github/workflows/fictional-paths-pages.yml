@@ -1,0 +1,69 @@
+name: Kinweave fictional paths Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build pinned native graph checker
+        run: |
+          rustup toolchain install 1.88.0 --profile minimal
+          cargo +1.88.0 build --locked --release
+          PYTHONPATH=. python3 pages-paths/build.py
+          cp pages-paths/{index.html,style.css,app.mjs} build-paths/
+      - name: Browser acceptance
+        run: |
+          npm install --no-save --package-lock=false --prefix "$RUNNER_TEMP/kinweave-browser" playwright@1.51.1
+          "$RUNNER_TEMP/kinweave-browser/node_modules/.bin/playwright" install --with-deps chromium
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/kinweave-browser/node_modules/playwright" node_modules/playwright
+          python3 -m http.server 8039 --bind 127.0.0.1 --directory build-paths &
+          node pages-paths/check.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build-paths
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-fictional-paths
+          path: build-paths/cases.json
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: native-browser
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+  production-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-fictional-paths
+          path: build-paths
+      - name: Verify public native receipts
+        run: |
+          npm install --no-save --package-lock=false --prefix "$RUNNER_TEMP/kinweave-browser" playwright@1.51.1
+          "$RUNNER_TEMP/kinweave-browser/node_modules/.bin/playwright" install --with-deps chromium
+          mkdir -p node_modules
+          ln -s "$RUNNER_TEMP/kinweave-browser/node_modules/playwright" node_modules/playwright
+          node pages-paths/check.mjs https://aneesh495.github.io/kinweave/
